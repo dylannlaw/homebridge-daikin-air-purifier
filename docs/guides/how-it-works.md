@@ -21,6 +21,8 @@ Every change you make in HomeKit ends in one `https://api.daikinsmartdb.jp/clean
 | `port` | The `port` setting, or the purifier's `basic_info` (step 5) |
 | `pow`, `mode`, `airvol`, `humd` | The purifier's current state, with your change applied |
 
+Auto and Manual send `mode` 1 (Smart, Auto) with `airvol` 0, or `mode` 0 (manual fan speed) with the current `airvol`, or `airvol` 3 (Standard) when the fan was off. Each keeps the current power and humidity. These mode numbers match the plugin's original code; `mode` 0 and `airvol` 3 are unconfirmed on a real purifier.
+
 The mode switches send `mode` 2 (Eco), 3 (Pollen) or 5 (Circulator) with `airvol=0` and power on, and `mode` 1 (Smart, HomeKit's Auto) when the current mode's switch is turned off. These mode numbers come from the plugin's original code and haven't been confirmed against the [API reference](#api-reference), which doesn't map them yet.
 
 The steps, the same way the Daikin Smart App does them:

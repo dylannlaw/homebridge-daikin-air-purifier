@@ -9,6 +9,7 @@ class Humidifier {
   private client: Client;
   private api: API;
   private waterLevel = new Reading();
+  private humidity = new Reading();
 
   constructor(client: Client, hap: HAP, log: Logging, config: PlatformConfig, api: API, accessory?: PlatformAccessory) {
     this.humidifier = serviceFor(accessory, hap.Service.HumidifierDehumidifier);
@@ -29,10 +30,11 @@ class Humidifier {
       this.setTargetHumidifierDehumidifierState.bind(this),
     );
 
-    client.bindSet(
-      this.humidifier.getCharacteristic(api.hap.Characteristic.WaterLevel).onGet(this.getWaterLevel.bind(this)),
-      this.setWaterLevel.bind(this),
-    );
+    // WaterLevel is read-only in HomeKit (its default permissions), so it gets a getter only: no set handler and no bindSet.
+    this.humidifier.getCharacteristic(api.hap.Characteristic.WaterLevel).onGet(this.getWaterLevel.bind(this));
+
+    this.humidifier.getCharacteristic(api.hap.Characteristic.CurrentRelativeHumidity)
+      .onGet(this.getCurrentRelativeHumidity.bind(this));
 
     log.info('Initialize Humidifier');
   }
@@ -107,18 +109,9 @@ class Humidifier {
     return this.waterLevel.from(unitStatus.water_supply);
   }
 
-  async setWaterLevel(level) {
-    let speed = HumidityLevel.Off;
-    if (level >= 98) {
-      speed = HumidityLevel.VeryHigh;
-    } else if (level >= 60) {
-      speed = HumidityLevel.High;
-    } else if (level >= 35) {
-      speed = HumidityLevel.Standard;
-    } else if (level >= 15) {
-      speed = HumidityLevel.Low;
-    }
-    await this.client.setControlInfo({ humd: speed });
+  async getCurrentRelativeHumidity() {
+    const { sensorInfo } = this.client.getCachedUnitInfo();
+    return this.humidity.from(sensorInfo.hhum);
   }
 
   getService() {
@@ -128,6 +121,7 @@ class Humidifier {
   async identify() {
     const active = await this.getActive();
     const waterLevel = await this.getWaterLevel();
+    const currentRelativeHumidity = await this.getCurrentRelativeHumidity();
     const currentState = await this.getCurrentHumidifierDehumidifierState();
     const targetState = await this.getTargetHumidifierDehumidifierState();
 
@@ -135,6 +129,7 @@ class Humidifier {
     this.humidifier.getCharacteristic(this.api.hap.Characteristic.CurrentHumidifierDehumidifierState).updateValue(currentState);
     this.humidifier.getCharacteristic(this.api.hap.Characteristic.TargetHumidifierDehumidifierState).updateValue(targetState);
     this.humidifier.getCharacteristic(this.api.hap.Characteristic.WaterLevel).updateValue(waterLevel);
+    this.humidifier.getCharacteristic(this.api.hap.Characteristic.CurrentRelativeHumidity).updateValue(currentRelativeHumidity);
   }
 
 }
