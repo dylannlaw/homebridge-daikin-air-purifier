@@ -23,6 +23,7 @@ class AirPurifier {
 
     client.bindSet(
       this.airPurifier.getCharacteristic(api.hap.Characteristic.TargetAirPurifierState).onGet(this.getTargetAirPurifierState.bind(this)),
+      this.setTargetAirPurifierState.bind(this),
     );
 
     client.bindSet(
@@ -44,6 +45,12 @@ class AirPurifier {
 
   async setActive(active) {
     if (active === this.api.hap.Characteristic.Active.ACTIVE) {
+      // Already on: only power is sent, so a Manual choice or fan speed made in the same second is kept.
+      const { airPurifier } = this.client.getCachedUnitInfo();
+      if (airPurifier.pow === PowerStatus.On) {
+        await this.client.setControlInfo({ pow: PowerStatus.On });
+        return;
+      }
       await this.client.setControlInfo({
         pow: PowerStatus.On,
         mode: Mode.Smart,
@@ -61,19 +68,38 @@ class AirPurifier {
     if (airPurifier?.pow === PowerStatus.Off) {
       return this.api.hap.Characteristic.CurrentAirPurifierState.INACTIVE;
     }
-    if (airPurifier?.mode === Mode.AutoFan) {
-      return this.api.hap.Characteristic.CurrentAirPurifierState.IDLE;
-    }
+    // A powered-on purifier is always purifying: the device has no idle state. Mode 0 is the manual fan speed.
     return this.api.hap.Characteristic.CurrentAirPurifierState.PURIFYING_AIR;
   }
 
+  /** Auto is Daikin's Smart mode and nothing else, so a manual fan speed (including Turbo) reads as Manual. */
   async getTargetAirPurifierState() {
     const { airPurifier } = this.client.getCachedUnitInfo();
-    const { mode, airvol, humd } = airPurifier;
-    if (mode === Mode.Smart || airvol === FanSpeed.Turbo || humd === HumidityLevel.VeryHigh) {
+    if (airPurifier?.mode === Mode.Smart) {
       return this.api.hap.Characteristic.TargetAirPurifierState.AUTO;
     }
     return this.api.hap.Characteristic.TargetAirPurifierState.MANUAL;
+  }
+
+  async setTargetAirPurifierState(state) {
+    const { airPurifier } = this.client.getCachedUnitInfo();
+    if (state === this.api.hap.Characteristic.TargetAirPurifierState.AUTO) {
+      await this.client.setControlInfo({
+        mode: Mode.Smart,
+        airvol: FanSpeed.Off,
+        humd: airPurifier.humd,
+        pow: airPurifier.pow,
+      });
+    } else if (state === this.api.hap.Characteristic.TargetAirPurifierState.MANUAL) {
+      // Manual needs a fan speed; keep the current one if there is one, otherwise start at Standard.
+      const airvol = airPurifier.airvol === FanSpeed.Off ? FanSpeed.Standard : airPurifier.airvol;
+      await this.client.setControlInfo({
+        mode: Mode.AutoFan,
+        airvol,
+        humd: airPurifier.humd,
+        pow: airPurifier.pow,
+      });
+    }
   }
 
   async getRotationSpeed() {

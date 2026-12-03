@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file. Every pull requ
 
 Versions 0.2.3 and 1.0.0 to 1.0.4 were never published: the patch number used to come from the release workflow's run number.
 
+## [2.1.5](https://github.com/dylannlaw/homebridge-daikin-air-purifier/compare/v2.1.4...v2.1.5) (2026-12-03)
+
+
+### Bug Fixes
+
+* choosing **Auto** or **Manual** on the purifier now changes it. Before, the Home app accepted the tap, sent nothing and flipped back. Auto is Daikin's Smart mode; Manual keeps the fan speed, or starts at Standard
+* a purifier running at a manual fan speed no longer shows as **Idle**
+* turning on a purifier that is already on, as a scene can, no longer resets its mode, fan speed and humidity
+* the humidifier tile now reports the room's current humidity
+* removed a water level control that HomeKit could never use; the water level is read-only
+
 ## [2.1.3](https://github.com/dylannlaw/homebridge-daikin-air-purifier/compare/v2.1.2...v2.1.3) (2026-11-29)
 
 

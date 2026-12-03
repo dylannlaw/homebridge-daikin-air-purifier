@@ -47,9 +47,15 @@ describe('Air Purifier tile', () => {
   });
 
   test('turning on selects Smart mode with automatic fan and humidity', async () => {
-    const { client, service } = make(AirPurifier);
+    const { client, service } = make(AirPurifier, { airPurifier: { pow: '0' } });
     await service.setActive(C.Active.ACTIVE);
     assert.deepEqual(lastSet(client), { pow: '1', mode: '1', airvol: '0', humd: '4' });
+  });
+
+  test('turning on an already-on purifier sends only the power', async () => {
+    const { client, service } = make(AirPurifier, { airPurifier: { pow: '1', mode: '0', airvol: '2', humd: '2' } });
+    await service.setActive(C.Active.ACTIVE);
+    assert.deepEqual(lastSet(client), { pow: '1' });
   });
 
   test('turning off only changes the power', async () => {
@@ -60,7 +66,7 @@ describe('Air Purifier tile', () => {
 
   for (const [status, expected] of [
     [{ pow: '0', mode: '1' }, 'INACTIVE'],
-    [{ pow: '1', mode: '0' }, 'IDLE'],
+    [{ pow: '1', mode: '0' }, 'PURIFYING_AIR'],
     [{ pow: '1', mode: '1' }, 'PURIFYING_AIR'],
     [{ pow: '1', mode: '3' }, 'PURIFYING_AIR'],
   ]) {
@@ -72,8 +78,9 @@ describe('Air Purifier tile', () => {
 
   for (const [status, expected] of [
     [{ mode: '1', airvol: '3', humd: '2' }, 'AUTO'],
-    [{ mode: '0', airvol: '5', humd: '2' }, 'AUTO'],
-    [{ mode: '0', airvol: '3', humd: '4' }, 'AUTO'],
+    [{ mode: '1', airvol: '0', humd: '4' }, 'AUTO'],
+    [{ mode: '0', airvol: '5', humd: '2' }, 'MANUAL'],
+    [{ mode: '0', airvol: '3', humd: '4' }, 'MANUAL'],
     [{ mode: '0', airvol: '3', humd: '2' }, 'MANUAL'],
   ]) {
     test(`target state is ${expected} for ${JSON.stringify(status)}`, async () => {
@@ -81,6 +88,39 @@ describe('Air Purifier tile', () => {
       assert.equal(await service.getTargetAirPurifierState(), C.TargetAirPurifierState[expected]);
     });
   }
+
+  test('choosing Auto selects Smart mode with no fan speed, keeping power and humidity', async () => {
+    const { client, service } = make(AirPurifier, { airPurifier: { pow: '1', mode: '0', airvol: '3', humd: '2' } });
+    await service.setTargetAirPurifierState(C.TargetAirPurifierState.AUTO);
+    assert.equal(client.setControlInfo.mock.callCount(), 1);
+    assert.deepEqual(lastSet(client), { mode: '1', airvol: '0', humd: '2', pow: '1' });
+  });
+
+  test('choosing Manual keeps the current fan speed', async () => {
+    const { client, service } = make(AirPurifier, { airPurifier: { pow: '1', mode: '1', airvol: '2', humd: '4' } });
+    await service.setTargetAirPurifierState(C.TargetAirPurifierState.MANUAL);
+    assert.equal(client.setControlInfo.mock.callCount(), 1);
+    assert.deepEqual(lastSet(client), { mode: '0', airvol: '2', humd: '4', pow: '1' });
+  });
+
+  test('choosing Manual from a fan speed of 0 starts at Standard, since Manual needs a speed', async () => {
+    const { client, service } = make(AirPurifier, { airPurifier: { pow: '1', mode: '1', airvol: '0', humd: '4' } });
+    await service.setTargetAirPurifierState(C.TargetAirPurifierState.MANUAL);
+    assert.deepEqual(lastSet(client), { mode: '0', airvol: '3', humd: '4', pow: '1' });
+  });
+
+  test('an unknown target state sends nothing', async () => {
+    const { client, service } = make(AirPurifier);
+    await service.setTargetAirPurifierState(7);
+    assert.equal(client.setControlInfo.mock.callCount(), 0);
+  });
+
+  test('Auto and Manual are wired to the set handler', async () => {
+    const { client, service } = make(AirPurifier, { airPurifier: { pow: '1', mode: '0', airvol: '3', humd: '2' } });
+    const target = service.getService().getCharacteristic(C.TargetAirPurifierState);
+    await target.handleSetRequest(C.TargetAirPurifierState.AUTO);
+    assert.deepEqual(lastSet(client), { mode: '1', airvol: '0', humd: '2', pow: '1' });
+  });
 
   for (const [airvol, speed] of [['1', 15], ['2', 35], ['3', 60], ['5', 98], ['0', 100], ['9', 0]]) {
     test(`fan speed setting ${airvol} shows as ${speed}%`, async () => {
@@ -115,6 +155,13 @@ describe('Air Purifier tile', () => {
     assert.equal(lastSet(client).pow, '1');
     await service.getService().getCharacteristic(C.RotationSpeed).handleSetRequest(60);
     assert.equal(lastSet(client).airvol, '3');
+  });
+
+  test('a powered-on purifier reports purifying air in every fan mode, never idle', async () => {
+    for (const mode of ['0', '1', '2', '3']) {
+      const { service } = make(AirPurifier, { airPurifier: { pow: '1', mode } });
+      assert.equal(await service.getCurrentAirPurifierState(), C.CurrentAirPurifierState.PURIFYING_AIR, `mode ${mode}`);
+    }
   });
 });
 
@@ -187,13 +234,26 @@ describe('Humidifier tile', () => {
     assert.equal(await service.getWaterLevel(), 1);
   });
 
-  for (const [level, humd] of [[100, '4'], [98, '4'], [97, '3'], [60, '3'], [59, '2'], [35, '2'], [34, '1'], [15, '1'], [14, '0'], [0, '0']]) {
-    test(`moving the water level slider to ${level} sets humidity ${humd}`, async () => {
-      const { client, service } = make(Humidifier);
-      await service.setWaterLevel(level);
-      assert.deepEqual(lastSet(client), { humd });
-    });
-  }
+  test('water level is read-only: no setter and no set handler', () => {
+    const { service } = make(Humidifier);
+    assert.equal(service.setWaterLevel, undefined);
+    assert.equal(service.getService().getCharacteristic(C.WaterLevel).setHandler, undefined);
+  });
+
+  test('current relative humidity is reported from the sensor as a number', async () => {
+    const { service } = make(Humidifier, { sensorInfo: { hhum: '48' } });
+    assert.equal(await service.getCurrentRelativeHumidity(), 48);
+    assert.equal(service.getService().getCharacteristic(C.CurrentRelativeHumidity).setHandler, undefined);
+  });
+
+  test('current relative humidity keeps the last good value when the purifier reports "-"', async () => {
+    const { client, service } = make(Humidifier, { sensorInfo: { hhum: '48' } });
+    assert.equal(await service.getCurrentRelativeHumidity(), 48);
+    client.state.sensorInfo.hhum = '-';
+    assert.equal(await service.getCurrentRelativeHumidity(), 48);
+    await service.identify();
+    assert.equal(service.getService().getCharacteristic(C.CurrentRelativeHumidity).value, 48);
+  });
 
   test('identify pushes all current values to HomeKit', async () => {
     const { service } = make(Humidifier, { airPurifier: { pow: '1', humd: '2' }, unitStatus: { water_supply: '1' } });
@@ -203,6 +263,7 @@ describe('Humidifier tile', () => {
     assert.equal(s.getCharacteristic(C.CurrentHumidifierDehumidifierState).value, C.CurrentHumidifierDehumidifierState.HUMIDIFYING);
     assert.equal(s.getCharacteristic(C.TargetHumidifierDehumidifierState).value, C.TargetHumidifierDehumidifierState.HUMIDIFIER);
     assert.equal(s.getCharacteristic(C.WaterLevel).value, 1);
+    assert.equal(s.getCharacteristic(C.CurrentRelativeHumidity).value, 64);
   });
 });
 
@@ -413,7 +474,8 @@ describe('local-only mode in the tiles', () => {
       humidifier.getCharacteristic(C.WaterLevel),
     ];
     for (const c of controls) {
-      assert.deepEqual(c.props.perms, [hap.Perms.PAIRED_READ, hap.Perms.NOTIFY], c.displayName);
+      // Sorted, because a read-only characteristic's default permissions come in a different order.
+      assert.deepEqual([...c.props.perms].sort(), [hap.Perms.PAIRED_READ, hap.Perms.NOTIFY].sort(), c.displayName);
       assert.equal(c.setHandler, undefined, c.displayName);
     }
   });

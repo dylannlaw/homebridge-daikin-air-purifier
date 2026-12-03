@@ -60,7 +60,7 @@ Per `AGENTS.md`, it goes in `config.schema.json` (a checkbox list), in the confi
 ### Out of scope
 
 - **Moist mode** belongs with the humidifier work.
-- **The missing setter on `TargetAirPurifierState`**: Auto/Manual can't be changed from HomeKit today. This is a separate fix.
+- **The missing setter on `TargetAirPurifierState`**: Auto/Manual couldn't be changed from HomeKit. Fixed separately in the [purifier control fixes](../changes/2026-12-03-purifier-control-fixes.md) change note.
 - **Humidifier strength** gets its own plan.
 
 ### Security and API calls
