@@ -4,6 +4,27 @@ All notable changes to this project are documented in this file. Every pull requ
 
 Versions 0.2.3 and 1.0.0 to 1.0.4 were never published: the patch number used to come from the release workflow's run number.
 
+## [2.3.0](https://github.com/dylannlaw/homebridge-daikin-air-purifier/compare/v2.2.0...v2.3.0) (2026-12-03)
+
+
+### Features
+
+* set how strongly the purifier humidifies, with the humidifier's **Humidify to** slider: 40% is Low, 50% Standard and 60% High. The slider changes only the strength and never turns the purifier on
+* a **Moist** mode switch, off unless you add `moist` to `modeSwitches`
+
+The humidity and mode numbers behind both haven't been confirmed on a purifier.
+
+### Bug Fixes
+
+* turning the humidifier on while the purifier is off now turns the purifier on
+
+## [2.2.0](https://github.com/dylannlaw/homebridge-daikin-air-purifier/compare/v2.1.5...v2.2.0) (2026-12-03)
+
+
+### Features
+
+* new alerts, linked to the purifier: **filter** replacement and a purifier **fault**, on by default, and an opt-in **water tank** alert. Choose them with the new `statusAlerts` setting. What the purifier's status values mean hasn't been confirmed on a device, and neither has how the Home app displays these alerts
+
 ## [2.1.5](https://github.com/dylannlaw/homebridge-daikin-air-purifier/compare/v2.1.4...v2.1.5) (2026-12-03)
 
 

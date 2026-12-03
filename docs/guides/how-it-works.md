@@ -46,6 +46,22 @@ Tokens and device credentials are saved to `<homebridge storage>/daikin-air-puri
 - If the API responds with HTTP 429, the plugin stops calling it for 5 minutes.
 - If the login server is down, the plugin waits 5 minutes before logging in again, instead of retrying on every refresh.
 
+## Status alerts
+
+The status the plugin already reads (`unit_status`) also drives three HomeKit alerts. Each is exposed as a service linked to the purifier; how the Home app displays them is not yet confirmed on a device. No extra request is made for them.
+
+| Alert | Service | Raised when `unit_status` has |
+|---|---|---|
+| Filter | FilterMaintenance (`FilterChangeIndication`; no life percentage, no reset) | `filter=1` |
+| Water tank | ContactSensor, contact not detected | `water_supply=1` |
+| Fault | ContactSensor, contact not detected | `unit_err` is a four-digit code other than `0000` |
+
+Why these: FilterMaintenance is HomeKit's standard filter service, and its change indication is the standard filter indicator. All three are linked to the purifier. A contact sensor is a plain open or closed state that the Home app can show and notify on, so it carries the water and fault alerts without implying a leak (a LeakSensor would) or a user-changeable switch. `StatusFault` was left out because it belongs on the purifier's own service.
+
+**The meanings are not verified.** The values above are the plugin's best reading of the purifier's status, not confirmed on a real device. Anything else (a missing, `-` or unknown value, `strmr_cln`) raises no alert. Before the plugin reads the purifier, every alert is off. The mapping lives in one file, [`src/unitStatusAlerts.ts`](https://github.com/dylannlaw/homebridge-daikin-air-purifier/blob/master/src/unitStatusAlerts.ts), so it's easy to correct. To check it, note the `unit_status` values from `http://<purifier IP>/cleaner/get_unit_info` while the filter needs replacing, the water tank needs attention, and an error is shown, and compare them with what the purifier reports.
+
+The `statusAlerts` setting chooses which alerts the plugin exposes. By default Filter and Fault are on, and Water tank is off: its meaning (`water_supply=1`) is not verified, so a default-on alert could be raised permanently for every user. Turn it on only after checking the value on your purifier. Alerts turned off are removed from the accessory.
+
 ## Advanced settings
 Leave these empty unless you need them:
 - `clientId`: defaults to the Daikin Smart App's client ID.

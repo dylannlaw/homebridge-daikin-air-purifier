@@ -19,12 +19,14 @@ Living files, written before a larger change is built.
 - [Switches for the purifier's Eco, Pollen and Circulator modes](plans/mode-switches.md) (implemented)
 - [Set the humidifier's strength, and add Moist mode](plans/humidifier-strength.md) (implemented)
 - [Make the cloud API calls follow the OpenAPI reference](plans/align-api-with-openapi.md) (implemented)
+- [Status alerts from the purifier's unit status](plans/status-alerts.md) (implemented; flag meanings not verified on a device)
 
 ## Change notes
 
 One per non-trivial change, newest first.
 
 - [2026-12-03 Set the humidifier's strength, and add Moist mode](changes/2026-12-03-humidifier-target-and-moist.md)
+- [2026-12-03 Status alerts from the purifier's unit status](changes/2026-12-03-status-alerts.md)
 - [2026-12-03 Fix Auto/Manual, Idle, humidity and the water level control](changes/2026-12-03-purifier-control-fixes.md)
 - [2026-11-28 Say the plugin is unofficial, and what cloud mode risks](changes/2026-11-28-unofficial-disclaimer.md)
 - [2026-11-27 Explain how to migrate an old accessory config](changes/2026-11-27-legacy-config-message.md)

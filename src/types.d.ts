@@ -57,3 +57,6 @@ export type UnitInfoResponse = {
 
 /** A Daikin mode that can have its own switch in HomeKit (the `modeSwitches` setting). */
 export type ModeSwitchName = 'eco' | 'pollen' | 'circulator' | 'moist';
+
+/** A HomeKit alert from the unit status (the `statusAlerts` setting). */
+export type StatusAlertName = 'filter' | 'water' | 'fault';

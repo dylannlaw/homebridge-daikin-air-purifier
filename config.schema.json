@@ -85,6 +85,17 @@
           "enum": ["eco", "pollen", "circulator", "moist"]
         }
       },
+      "statusAlerts": {
+        "title": "Status alerts",
+        "description": "Which alerts from the purifier's status get a HomeKit tile: Filter (replace the filter), Water tank, and Fault (an error code from the purifier). Water tank is off by default and not yet verified on a device: its meaning is a best guess, so turn it on only if you have checked it. Untick all to show none.",
+        "type": "array",
+        "uniqueItems": true,
+        "default": ["filter", "fault"],
+        "items": {
+          "type": "string",
+          "enum": ["filter", "water", "fault"]
+        }
+      },
       "model": {
         "title": "Model",
         "type": "string",
@@ -108,6 +119,15 @@
         { "value": "pollen", "name": "Pollen" },
         { "value": "circulator", "name": "Circulator" },
         { "value": "moist", "name": "Moist (also turns humidifying on)" }
+      ]
+    },
+    {
+      "key": "statusAlerts",
+      "type": "checkboxes",
+      "titleMap": [
+        { "value": "filter", "name": "Filter" },
+        { "value": "water", "name": "Water tank" },
+        { "value": "fault", "name": "Fault" }
       ]
     },
     {
