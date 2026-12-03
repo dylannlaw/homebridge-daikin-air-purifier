@@ -36,6 +36,13 @@ The humidity and mode numbers behind both haven't been confirmed on a purifier.
 * the humidifier tile now reports the room's current humidity
 * removed a water level control that HomeKit could never use; the water level is read-only
 
+## [2.1.4](https://github.com/dylannlaw/homebridge-daikin-air-purifier/compare/v2.1.3...v2.1.4) (2026-11-29)
+
+
+### Bug Fixes
+
+* if your `config.json` has both the `platforms` block and a leftover `accessories` block, the warning to delete the old one now comes through the Homebridge logger, with the rest of the plugin's lines. With only the old block, Homebridge gives the plugin no logger, so that message still goes to the console, now as a warning instead of an error
+
 ## [2.1.3](https://github.com/dylannlaw/homebridge-daikin-air-purifier/compare/v2.1.2...v2.1.3) (2026-11-29)
 
 
