@@ -23,7 +23,11 @@ Every change you make in HomeKit ends in one `https://api.daikinsmartdb.jp/clean
 
 Auto and Manual send `mode` 1 (Smart, Auto) with `airvol` 0, or `mode` 0 (manual fan speed) with the current `airvol`, or `airvol` 3 (Standard) when the fan was off. Each keeps the current power and humidity. These mode numbers match the plugin's original code; `mode` 0 and `airvol` 3 are unconfirmed on a real purifier.
 
-The mode switches send `mode` 2 (Eco), 3 (Pollen) or 5 (Circulator) with `airvol=0` and power on, and `mode` 1 (Smart, HomeKit's Auto) when the current mode's switch is turned off. These mode numbers come from the plugin's original code and haven't been confirmed against the [API reference](#api-reference), which doesn't map them yet.
+The mode switches send `mode` 2 (Eco), 3 (Pollen) or 5 (Circulator) with `airvol=0` and power on, and `mode` 1 (Smart, HomeKit's Auto) when the current mode's switch is turned off. Moist sends `mode` 4 with `airvol=0`, power on, and humidifying on (`humd` 1, 2 or 3, keeping the current strength or using 2). These mode numbers come from the plugin's original code and haven't been confirmed against the [API reference](#api-reference), which doesn't map them yet. `mode` 4 is not confirmed on a real purifier.
+
+The humidifier's strength sliders send only `humd`: 1 (Low), 2 (Standard) or 3 (High), and `humd` 0 to turn humidifying off. They never send `pow`, so moving a slider doesn't turn the purifier on, and 0% sends nothing when humidifying is already off. Turning humidifying on, with the power button, sends `humd` 2, or keeps the strength already set. Choosing Humidifier in the tile keeps the current strength too. `humd` 4 is the value Smart mode uses for automatic humidity. The `humd` 1 to 3 values are unconfirmed on a real purifier.
+
+Each of these sends only the fields it changes, and the client fills in the rest from its cache. If a power button and a strength slider change arrive within the same second, they go in one request, and the later value wins for each field. The humidifier's power button keeps a strength set just before it, so it can't undo the slider.
 
 The steps, the same way the Daikin Smart App does them:
 1. Start a login session at `https://prod-dsioti.daikinsmartdb.jp/dsioti/oauth2/authorize` (OAuth with PKCE).

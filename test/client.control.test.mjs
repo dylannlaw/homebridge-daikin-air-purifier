@@ -6,6 +6,7 @@ import {
 } from './helpers.mjs';
 
 const { default: AirPurifier } = await import('../dist/Service/AirPurifier.js');
+const { default: Humidifier } = await import('../dist/Service/Humidifier.js');
 
 const UNIT = `${HOST}/cleaner/get_unit_info`;
 
@@ -305,6 +306,172 @@ describe('Daikin API rate limit (HTTP 429)', () => {
     assert.ok(log.has('warn', 'rate limit'));
     await rejection(flushSet(mock, client.setControlInfo({ pow: '0' })));
     assert.equal(server.count(LOGIN), 1);
+  });
+});
+
+/** Status with the purifier off and humidifying off, for writes that turn both on. */
+const UNIT_OFF = 'ret=OK,ctrl_info=pow%3d0%2cmode%3d0%2cairvol%3d3%2chumd%3d0,' +
+  'sensor_info=htemp%3d26.0%2chhum%3d64%2cpm25%3d2%2cdust%3d1%2codor%3d3,' +
+  'unit_status=filter%3d0%2cstrmr_cln%3d1%2cwater_supply%3d1%2cunit_err%3d0000';
+
+describe('humidifier and purifier changes that arrive together', () => {
+  // The real client. Each pair is sent in both orders: the client merges them into one request and the later value wins.
+  const ActiveState = hap.Characteristic.Active;
+  const HumidifierState = hap.Characteristic.TargetHumidifierDehumidifierState;
+
+  const humidifierOn = (client) => new Humidifier(client, hap, makeLog(), PASSWORD_CONFIG, { hap });
+
+  test('Active on, then the High slider, from off: one request with High and the power on', async () => {
+    const { client, server } = await readyClient({ [UNIT]: () => [200, UNIT_OFF] });
+    const humidifier = humidifierOn(client);
+    await flushSet(mock, Promise.all([
+      humidifier.setActive(ActiveState.ACTIVE),
+      humidifier.setTargetHumidity(60),
+    ]));
+    assert.equal(server.count(SET), 1);
+    assert.equal(server.last(SET).params.pow, '1');
+    assert.equal(server.last(SET).params.humd, '3');
+  });
+
+  test('the High slider, then Active on, from off: Active keeps High, so one request with High', async () => {
+    const { client, server } = await readyClient({ [UNIT]: () => [200, UNIT_OFF] });
+    const humidifier = humidifierOn(client);
+    await flushSet(mock, Promise.all([
+      humidifier.setTargetHumidity(60),
+      humidifier.setActive(ActiveState.ACTIVE),
+    ]));
+    assert.equal(server.count(SET), 1);
+    assert.equal(server.last(SET).params.pow, '1');
+    assert.equal(server.last(SET).params.humd, '3');
+  });
+
+  test('Active off, then the Low slider, with the purifier on: one request with Low and the power on', async () => {
+    const { client, server } = await readyClient();
+    const humidifier = humidifierOn(client);
+    await flushSet(mock, Promise.all([
+      humidifier.setActive(ActiveState.INACTIVE),
+      humidifier.setTargetHumidity(40),
+    ]));
+    assert.equal(server.count(SET), 1);
+    assert.equal(server.last(SET).params.pow, '1');
+    assert.equal(server.last(SET).params.humd, '1');
+  });
+
+  test('the Low slider, then Active off, with the purifier on: one request with humidifying off and the power on', async () => {
+    const { client, server } = await readyClient();
+    const humidifier = humidifierOn(client);
+    await flushSet(mock, Promise.all([
+      humidifier.setTargetHumidity(40),
+      humidifier.setActive(ActiveState.INACTIVE),
+    ]));
+    assert.equal(server.count(SET), 1);
+    assert.equal(server.last(SET).params.pow, '1');
+    assert.equal(server.last(SET).params.humd, '0');
+  });
+
+  test('Humidifier, then the High slider, from off: one request with High', async () => {
+    const { client, server } = await readyClient({ [UNIT]: () => [200, UNIT_OFF] });
+    const humidifier = humidifierOn(client);
+    await flushSet(mock, Promise.all([
+      humidifier.setTargetHumidifierDehumidifierState(HumidifierState.HUMIDIFIER),
+      humidifier.setTargetHumidity(60),
+    ]));
+    assert.equal(server.count(SET), 1);
+    assert.equal(server.last(SET).params.humd, '3');
+  });
+
+  test('the High slider, then Humidifier, from off: Humidifier keeps High, so one request with High', async () => {
+    const { client, server } = await readyClient({ [UNIT]: () => [200, UNIT_OFF] });
+    const humidifier = humidifierOn(client);
+    await flushSet(mock, Promise.all([
+      humidifier.setTargetHumidity(60),
+      humidifier.setTargetHumidifierDehumidifierState(HumidifierState.HUMIDIFIER),
+    ]));
+    assert.equal(server.count(SET), 1);
+    assert.equal(server.last(SET).params.pow, '1');
+    assert.equal(server.last(SET).params.humd, '3');
+  });
+
+  test('Active on, Humidifier, then the Low slider, from off: one request with Low and the power on', async () => {
+    const { client, server } = await readyClient({ [UNIT]: () => [200, UNIT_OFF] });
+    const humidifier = humidifierOn(client);
+    await flushSet(mock, Promise.all([
+      humidifier.setActive(ActiveState.ACTIVE),
+      humidifier.setTargetHumidifierDehumidifierState(HumidifierState.HUMIDIFIER),
+      humidifier.setRotationSpeed(20),
+    ]));
+    assert.equal(server.count(SET), 1);
+    assert.equal(server.last(SET).params.pow, '1');
+    assert.equal(server.last(SET).params.humd, '1');
+  });
+
+  // Power must never come from a slider or from Active off: only the power button turns the purifier on.
+  const UNIT_PURIFIER_OFF_HUMIDIFYING = 'ret=OK,ctrl_info=pow%3d0%2cmode%3d0%2cairvol%3d3%2chumd%3d2,' +
+    'sensor_info=htemp%3d26.0%2chhum%3d64%2cpm25%3d2%2cdust%3d1%2codor%3d3,' +
+    'unit_status=filter%3d0%2cstrmr_cln%3d1%2cwater_supply%3d1%2cunit_err%3d0000';
+
+  test('a slider with the purifier off sends no power, so the purifier stays off', async () => {
+    const { client, server } = await readyClient({ [UNIT]: () => [200, UNIT_OFF] });
+    const humidifier = humidifierOn(client);
+    await flushSet(mock, humidifier.setTargetHumidity(60));
+    assert.equal(server.count(SET), 1);
+    assert.equal(server.last(SET).params.humd, '3');
+    assert.equal(server.last(SET).params.pow, '0');
+  });
+
+  test('Active off, then the High slider, with the purifier off: one request, High, power stays off', async () => {
+    const { client, server } = await readyClient({ [UNIT]: () => [200, UNIT_PURIFIER_OFF_HUMIDIFYING] });
+    const humidifier = humidifierOn(client);
+    await flushSet(mock, Promise.all([
+      humidifier.setActive(ActiveState.INACTIVE),
+      humidifier.setTargetHumidity(60),
+    ]));
+    assert.equal(server.count(SET), 1);
+    assert.equal(server.last(SET).params.humd, '3');
+    assert.equal(server.last(SET).params.pow, '0');
+  });
+
+  test('the High slider, then Active off, with the purifier off: one request, humidifying off, power stays off', async () => {
+    const { client, server } = await readyClient({ [UNIT]: () => [200, UNIT_PURIFIER_OFF_HUMIDIFYING] });
+    const humidifier = humidifierOn(client);
+    await flushSet(mock, Promise.all([
+      humidifier.setTargetHumidity(60),
+      humidifier.setActive(ActiveState.INACTIVE),
+    ]));
+    assert.equal(server.count(SET), 1);
+    assert.equal(server.last(SET).params.humd, '0');
+    assert.equal(server.last(SET).params.pow, '0');
+  });
+
+  test('Active off with humidifying already off sends nothing', async () => {
+    const { client, server } = await readyClient({ [UNIT]: () => [200, UNIT_OFF] });
+    const humidifier = humidifierOn(client);
+    await flushSet(mock, humidifier.setActive(ActiveState.INACTIVE));
+    assert.equal(server.count(SET), 0);
+  });
+
+  test('Auto, then the Low slider: one request, later wins, so the Smart mode stays and humidifying is Low', async () => {
+    const { client, server } = await readyClient();
+    const humidifier = humidifierOn(client);
+    await flushSet(mock, Promise.all([
+      humidifier.setTargetHumidifierDehumidifierState(HumidifierState.HUMIDIFIER_OR_DEHUMIDIFIER),
+      humidifier.setTargetHumidity(40),
+    ]));
+    assert.equal(server.count(SET), 1);
+    assert.equal(server.last(SET).params.mode, '1');
+    assert.equal(server.last(SET).params.humd, '1');
+  });
+
+  test('the Low slider, then Auto: one request, later wins, so humidity is 4 (Auto)', async () => {
+    const { client, server } = await readyClient();
+    const humidifier = humidifierOn(client);
+    await flushSet(mock, Promise.all([
+      humidifier.setTargetHumidity(40),
+      humidifier.setTargetHumidifierDehumidifierState(HumidifierState.HUMIDIFIER_OR_DEHUMIDIFIER),
+    ]));
+    assert.equal(server.count(SET), 1);
+    assert.equal(server.last(SET).params.mode, '1');
+    assert.equal(server.last(SET).params.humd, '4');
   });
 });
 

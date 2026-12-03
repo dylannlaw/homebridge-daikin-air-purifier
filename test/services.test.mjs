@@ -177,16 +177,28 @@ describe('Humidifier tile', () => {
     });
   }
 
-  test('turning humidifying on sets standard humidity, keeping mode, fan and power', async () => {
+  test('turning humidifying on sets standard humidity and sends only the changed fields', async () => {
     const { client, service } = make(Humidifier, { airPurifier: { pow: '1', mode: '3', airvol: '2', humd: '0' } });
     await service.setActive(C.Active.ACTIVE);
-    assert.deepEqual(lastSet(client), { mode: '3', airvol: '2', pow: '1', humd: '2' });
+    assert.deepEqual(lastSet(client), { pow: '1', humd: '2' });
   });
 
-  test('turning humidifying off sets humidity off', async () => {
+  test('turning humidifying on while the purifier is off also turns the purifier on', async () => {
+    const { client, service } = make(Humidifier, { airPurifier: { pow: '0', humd: '0' } });
+    await service.setActive(C.Active.ACTIVE);
+    assert.deepEqual(lastSet(client), { pow: '1', humd: '2' });
+  });
+
+  test('turning humidifying on keeps a strength that is already set, so it does not reset it', async () => {
+    const { client, service } = make(Humidifier, { airPurifier: { pow: '1', humd: '3' } });
+    await service.setActive(C.Active.ACTIVE);
+    assert.deepEqual(lastSet(client), { pow: '1' });
+  });
+
+  test('turning humidifying off sets humidity off and leaves the power and fan alone', async () => {
     const { client, service } = make(Humidifier);
     await service.setActive(C.Active.INACTIVE);
-    assert.equal(lastSet(client).humd, '0');
+    assert.deepEqual(lastSet(client), { humd: '0' });
   });
 
   for (const [status, expected] of [
@@ -216,12 +228,24 @@ describe('Humidifier tile', () => {
   });
 
   for (const target of ['HUMIDIFIER', 'DEHUMIDIFIER']) {
-    test(`choosing ${target} turns on standard humidity, keeping mode and fan`, async () => {
-      const { client, service } = make(Humidifier, { airPurifier: { pow: '0', mode: '2', airvol: '1' } });
+    test(`choosing ${target} turns on standard humidity, and sends only power and humidity`, async () => {
+      const { client, service } = make(Humidifier, { airPurifier: { pow: '0', mode: '2', airvol: '1', humd: '0' } });
       await service.setTargetHumidifierDehumidifierState(C.TargetHumidifierDehumidifierState[target]);
-      assert.deepEqual(lastSet(client), { mode: '2', airvol: '1', pow: '1', humd: '2' });
+      assert.deepEqual(lastSet(client), { pow: '1', humd: '2' });
     });
   }
+
+  test('choosing humidifier keeps a strength that is already set, such as High from the slider', async () => {
+    const { client, service } = make(Humidifier, { airPurifier: { pow: '1', mode: '2', airvol: '1', humd: '3' } });
+    await service.setTargetHumidifierDehumidifierState(C.TargetHumidifierDehumidifierState.HUMIDIFIER);
+    assert.deepEqual(lastSet(client), { pow: '1', humd: '3' });
+  });
+
+  test('choosing humidifier while on Auto (humidity 4) resumes Standard', async () => {
+    const { client, service } = make(Humidifier, { airPurifier: { pow: '1', mode: '1', airvol: '0', humd: '4' } });
+    await service.setTargetHumidifierDehumidifierState(C.TargetHumidifierDehumidifierState.HUMIDIFIER);
+    assert.deepEqual(lastSet(client), { pow: '1', humd: '2' });
+  });
 
   test('an unknown target state changes nothing', async () => {
     const { client, service } = make(Humidifier);
@@ -264,6 +288,100 @@ describe('Humidifier tile', () => {
     assert.equal(s.getCharacteristic(C.TargetHumidifierDehumidifierState).value, C.TargetHumidifierDehumidifierState.HUMIDIFIER);
     assert.equal(s.getCharacteristic(C.WaterLevel).value, 1);
     assert.equal(s.getCharacteristic(C.CurrentRelativeHumidity).value, 64);
+  });
+
+  test('water level is read-only and has no set handler', () => {
+    const { service } = make(Humidifier);
+    assert.equal(service.getService().getCharacteristic(C.WaterLevel).setHandler, undefined);
+    assert.equal(service.setWaterLevel, undefined);
+  });
+
+  for (const [level, humd] of [[100, '3'], [67, '3'], [66, '2'], [34, '2'], [33, '1'], [1, '1']]) {
+    test(`moving the strength slider to ${level}% sets humidity ${humd} and sends no power`, async () => {
+      const { client, service } = make(Humidifier, { airPurifier: { pow: '0', mode: '2', airvol: '1', humd: '0' } });
+      await service.setRotationSpeed(level);
+      assert.deepEqual(lastSet(client), { humd });
+    });
+  }
+
+  test('moving the strength slider to 0% turns humidifying off and leaves the power', async () => {
+    const { client, service } = make(Humidifier, { airPurifier: { pow: '1', mode: '0', airvol: '3', humd: '2' } });
+    await service.setRotationSpeed(0);
+    assert.deepEqual(lastSet(client), { humd: '0' });
+  });
+
+  test('a slider never sends pow, even when the purifier is off', async () => {
+    const { client, service } = make(Humidifier, { airPurifier: { pow: '0', humd: '0' } });
+    await service.setRotationSpeed(100);
+    await service.setTargetHumidity(60);
+    for (const call of client.setControlInfo.mock.calls) {
+      assert.equal('pow' in call.arguments[0], false);
+    }
+  });
+
+  test('0% and Off send nothing when humidifying is already off', async () => {
+    const { client, service } = make(Humidifier, { airPurifier: { pow: '1', humd: '0' } });
+    await service.setRotationSpeed(0);
+    await service.setActive(C.Active.INACTIVE);
+    assert.equal(client.setControlInfo.mock.callCount(), 0);
+  });
+
+  test('the "Humidify to" slider starts inside its range, so HAP raises no warning when it is set up', () => {
+    const warnings = [];
+    const spy = mock.method(hap.Characteristic.prototype, 'characteristicWarning', (message) => warnings.push(message));
+    try {
+      make(Humidifier);
+    } finally {
+      spy.mock.restore();
+    }
+    assert.deepEqual(warnings, []);
+  });
+
+  for (const [humd, expected] of [['0', 0], ['1', 33], ['2', 66], ['3', 100], ['4', 100]]) {
+    test(`humidity ${humd} shows the strength slider at ${expected}%`, async () => {
+      assert.equal(await make(Humidifier, { airPurifier: { humd } }).service.getRotationSpeed(), expected);
+    });
+  }
+
+  test('the target humidity slider has three steps: 40, 50 and 60%', () => {
+    const props = make(Humidifier).service.getService().getCharacteristic(C.RelativeHumidityHumidifierThreshold).props;
+    assert.equal(props.minValue, 40);
+    assert.equal(props.maxValue, 60);
+    assert.equal(props.minStep, 10);
+  });
+
+  for (const [target, humd] of [[40, '1'], [44, '1'], [45, '2'], [50, '2'], [54, '2'], [55, '3'], [60, '3']]) {
+    test(`setting the target humidity to ${target}% sets humidity ${humd} and sends no power`, async () => {
+      const { client, service } = make(Humidifier, { airPurifier: { pow: '0', mode: '2', airvol: '1', humd: '0' } });
+      await service.setTargetHumidity(target);
+      assert.deepEqual(lastSet(client), { humd });
+    });
+  }
+
+  for (const [humd, expected] of [['1', 40], ['2', 50], ['3', 60], ['4', 60], ['0', 50]]) {
+    test(`humidity ${humd} shows the target humidity at ${expected}%`, async () => {
+      assert.equal(await make(Humidifier, { airPurifier: { humd } }).service.getTargetHumidity(), expected);
+    });
+  }
+
+  test('the target humidity slider calls the set handler', async () => {
+    const { client, service } = make(Humidifier);
+    await service.getService().getCharacteristic(C.RelativeHumidityHumidifierThreshold).handleSetRequest(60);
+    assert.equal(lastSet(client).humd, '3');
+  });
+
+  test('the strength slider calls the set handler', async () => {
+    const { client, service } = make(Humidifier);
+    await service.getService().getCharacteristic(C.RotationSpeed).handleSetRequest(50);
+    assert.equal(lastSet(client).humd, '2');
+  });
+
+  test('reading the strength and target humidity uses the cache, never a network read', async () => {
+    const { client, service } = make(Humidifier, { airPurifier: { humd: '2' } });
+    await service.getRotationSpeed();
+    await service.getTargetHumidity();
+    await service.identify();
+    assert.equal(client.getUnitInfo.mock.callCount(), 0);
   });
 });
 
@@ -408,6 +526,7 @@ describe('mode switches', () => {
     assert.deepEqual(enabledModes(['eco', 'turbo']), ['eco']);
     assert.deepEqual(enabledModes([]), []);
     assert.deepEqual(enabledModes(undefined), ['eco', 'pollen', 'circulator']);
+    assert.deepEqual(enabledModes(['moist', 'eco']), ['eco', 'moist']);
     const log = makeLog();
     assert.deepEqual(enabledModes('eco', log), ['eco', 'pollen', 'circulator']);
     assert.ok(log.has('warn', 'modeSwitches should be a list'));
@@ -421,6 +540,33 @@ describe('mode switches', () => {
     assert.equal(await switches.isOn('5'), false);
     const off = makeSwitches({ airPurifier: { pow: '0', mode: '2' } }).switches;
     assert.equal(await off.isOn('2'), false);
+  });
+
+  test('Moist is not shown unless it is listed in modeSwitches', () => {
+    assert.deepEqual(makeSwitches().switches.getServices().map((s) => s.displayName), ['Eco', 'Pollen', 'Circulator']);
+    const services = makeSwitches({}, { ...LOCAL_CONFIG, modeSwitches: ['eco', 'moist'] }).switches.getServices();
+    assert.deepEqual(services.map((s) => s.displayName), ['Eco', 'Moist']);
+  });
+
+  test('turning Moist on sends mode 4 and keeps humidifying on at its current strength', async () => {
+    const config = { ...LOCAL_CONFIG, modeSwitches: ['moist'] };
+    const { client, switches, byName } = makeSwitches({ airPurifier: { pow: '0', mode: '1', airvol: '0', humd: '3' } }, config);
+    on(byName.Moist).updateValue(true);
+    await switches.setOn('moist', true);
+    assert.deepEqual(lastSet(client), { pow: '1', mode: '4', airvol: '0', humd: '3' });
+  });
+
+  test('turning Moist on while humidifying is off turns it on at Standard', async () => {
+    const { client, switches } = makeSwitches({ airPurifier: { pow: '1', mode: '1', airvol: '0', humd: '0' } }, { ...LOCAL_CONFIG, modeSwitches: ['moist'] });
+    await switches.setOn('moist', true);
+    assert.deepEqual(lastSet(client), { pow: '1', mode: '4', airvol: '0', humd: '2' });
+  });
+
+  test('Moist reads on for mode 4 with power on, and turning it off goes back to Auto', async () => {
+    const { client, switches } = makeSwitches({ airPurifier: { pow: '1', mode: '4', airvol: '0', humd: '2' } }, { ...LOCAL_CONFIG, modeSwitches: ['moist'] });
+    assert.equal(await switches.isOn('4'), true);
+    await switches.setOn('moist', false);
+    assert.deepEqual(lastSet(client), { pow: '1', mode: '1', airvol: '0', humd: '2' });
   });
 
   test('turning one on sends one change with that mode and turns the others off', async () => {
@@ -472,6 +618,7 @@ describe('local-only mode in the tiles', () => {
       purifier.getCharacteristic(C.Active), purifier.getCharacteristic(C.TargetAirPurifierState), purifier.getCharacteristic(C.RotationSpeed),
       humidifier.getCharacteristic(C.Active), humidifier.getCharacteristic(C.TargetHumidifierDehumidifierState),
       humidifier.getCharacteristic(C.WaterLevel),
+      humidifier.getCharacteristic(C.RotationSpeed), humidifier.getCharacteristic(C.RelativeHumidityHumidifierThreshold),
     ];
     for (const c of controls) {
       // Sorted, because a read-only characteristic's default permissions come in a different order.

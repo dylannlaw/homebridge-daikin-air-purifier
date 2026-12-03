@@ -103,6 +103,15 @@ describe('plugin', () => {
     assert.deepEqual(purifier.linkedServices.map((s) => s.subtype), ['mode-eco']);
   });
 
+  test('removes the Moist switch from the cached accessory once it is taken out of modeSwitches', async () => {
+    const { accessory: cached } = await startPlatform({ ...LOCAL_CONFIG, modeSwitches: ['eco', 'moist'] });
+    assert.deepEqual(switches(cached).map((s) => s.subtype), ['mode-eco', 'mode-moist']);
+    const { accessory } = await startPlatform(LOCAL_CONFIG, [cached]);
+    assert.deepEqual(switches(accessory).map((s) => s.subtype), ['mode-eco', 'mode-pollen', 'mode-circulator']);
+    const purifier = accessory.getService(hap.Service.AirPurifier);
+    assert.ok(purifier.linkedServices.every((s) => s.subtype !== 'mode-moist'));
+  });
+
   test('unregisters a cached accessory it no longer uses, such as one from an earlier name', async () => {
     const { accessory: old } = await startPlatform({ ...LOCAL_CONFIG, name: 'Old name' });
     const { api, accessory } = await startPlatform(LOCAL_CONFIG, [old]);

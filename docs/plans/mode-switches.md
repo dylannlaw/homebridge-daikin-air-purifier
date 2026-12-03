@@ -49,7 +49,7 @@ The switches use `client.bindSet()` like every other control, so without the fou
 
 ### Configuration
 
-New optional setting `modeSwitches`: a list of the modes to show, out of `eco`, `pollen` and `circulator`. It defaults to all three, and an empty list shows none.
+New optional setting `modeSwitches`: a list of the modes to show, out of `eco`, `pollen` and `circulator`. It defaults to all three, and an empty list shows none. Added later, on 2026-12-03: `moist`, which is opt-in and not in the default list (see the [humidifier plan](humidifier-strength.md#moist-mode)).
 
 Per `AGENTS.md`, it goes in `config.schema.json` (a checkbox list), in the config typing in `src/types.d.ts` (or wherever the client reads config), and in the README's settings table, all before it is used.
 
@@ -59,7 +59,7 @@ Per `AGENTS.md`, it goes in `config.schema.json` (a checkbox list), in the confi
 
 ### Out of scope
 
-- **Moist mode** belongs with the humidifier work.
+- **Moist mode** was deferred to the humidifier work and added there, as an opt-in switch. See the [humidifier plan](humidifier-strength.md#moist-mode).
 - **The missing setter on `TargetAirPurifierState`**: Auto/Manual couldn't be changed from HomeKit. Fixed separately in the [purifier control fixes](../changes/2026-12-03-purifier-control-fixes.md) change note.
 - **Humidifier strength** gets its own plan.
 

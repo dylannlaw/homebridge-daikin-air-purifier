@@ -56,4 +56,4 @@ export type UnitInfoResponse = {
 };
 
 /** A Daikin mode that can have its own switch in HomeKit (the `modeSwitches` setting). */
-export type ModeSwitchName = 'eco' | 'pollen' | 'circulator';
+export type ModeSwitchName = 'eco' | 'pollen' | 'circulator' | 'moist';

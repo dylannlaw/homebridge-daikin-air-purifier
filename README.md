@@ -55,7 +55,7 @@
   <tr>
     <td width="50%" valign="top">
       <h3>🎛️ Control from HomeKit and Siri</h3>
-      Turn it on or off, change the fan speed and switch the humidifier from the Home app, Siri, Control Center or a scene. Needs <a href="#cloud-mode-status-and-control">cloud mode</a>.
+      Turn it on or off, change the fan speed, and turn the humidifier on or off or change its strength from the Home app, Siri, Control Center or a scene. Needs <a href="#cloud-mode-status-and-control">cloud mode</a>.
     </td>
     <td width="50%" valign="top">
       <h3>🍃 Eco, Pollen and Circulator modes</h3>
@@ -147,7 +147,7 @@ Only `host`, the purifier's local IP, is required. Leave the Daikin account sett
 |---|---|---|
 | `host` | **Required in local mode**; **recommended in cloud mode** | Status is read from this IP first, which is much faster than the Daikin cloud; in cloud mode the cloud is the fallback. The purifier's local IP address, shown in the Daikin Smart App under the purifier's **Model information**. Give it a fixed IP in your router so it doesn't change. |
 | `cacheDuration` | Optional (default 60) | How often, in seconds, status is fetched. See [How often it checks, and rate limits](#how-often-it-checks-and-rate-limits). |
-| `modeSwitches` | Optional (default all three) | Which Daikin modes get a switch in HomeKit: `eco`, `pollen`, `circulator`. `[]` shows none. See [Mode switches](#mode-switches). |
+| `modeSwitches` | Optional (default `eco`, `pollen`, `circulator`) | Which Daikin modes get a switch in HomeKit: `eco`, `pollen`, `circulator`, and `moist` (not shown unless you add it). `[]` shows none. See [Mode switches](#mode-switches). |
 | `username`, `password` | **Required for control**; also cloud status | The email and password you sign in to the [Daikin Smart App](https://apps.apple.com/app/id564109247) with. |
 | `clientSecret` | **Required for control**; also cloud status | The `client_secret` in the body of the app's `https://prod-dsioti.daikinsmartdb.jp/dsioti/oauth2/token` request. |
 | `terminalId` | **Required for control** | The `terminalid` query parameter of the app's `https://api.daikinsmartdb.jp/cleaner/set_control_info` request, sent when you change a setting in the app. Cloud status works without it. |
@@ -158,18 +158,19 @@ Advanced settings (`clientId`, `uuid`, `code`, `refreshToken`) are described in 
 ## Using it in the Home app
 
 - **The purifier tile** turns the purifier on or off. Open it to set the fan speed and switch between Auto (Daikin's Smart mode) and Manual (cloud mode). Choosing Manual keeps the current fan speed, or starts at Standard if the fan was off.
-- **The humidifier** has its own tile, shown with the purifier, to turn humidifying on or off (cloud mode).
+- **The humidifier** has its own tile, shown with the purifier, to turn humidifying on or off (cloud mode). Its **Humidify to** slider sets the strength: 40% is Low, 50% Standard and 60% High. The percentages are only labels for the three steps, not a measured humidity. Moving the slider doesn't turn the purifier on: use the tile's power button for that. Turning the humidifier on starts at Standard, or keeps the strength already set.
 - **Sensors** for temperature, humidity and air quality appear alongside it and can trigger automations.
 
 ### Mode switches
 
-HomeKit's Air Purifier only has Auto and Manual, so Daikin's Eco, Pollen and Circulator modes each get a switch, shown with the purifier in the Home app. On a Japanese purifier, these are courses you pick with the コース button:
+HomeKit's Air Purifier only has Auto and Manual, so Daikin's Eco, Pollen and Circulator modes each get a switch, and Moist too if you turn it on, shown with the purifier in the Home app. On a Japanese purifier, these are courses you pick with the コース button:
 
 | Switch in HomeKit | Label on the purifier | What it does |
 |---|---|---|
 | Eco | 節電 (setsuden, "power saving") | Runs quietly at a low fan speed to save power, and speeds up when the air gets dirty. |
 | Pollen | 花粉 (kafun, "pollen") | Pulses the airflow gently so pollen drops to the floor and is drawn into the filter. |
 | Circulator | サーキュレーター (circulator) | Strong airflow that moves air around the room like a fan while it cleans. |
+| Moist | Not confirmed on a purifier yet | Daikin's Moist mode. Off by default: add `moist` to `modeSwitches` to show it. Turning it on also turns humidifying on, at its current strength or Standard, because Moist needs humidifying to be on. |
 
 HomeKit's **Auto** is the purifier's おまかせ (omakase, "leave it to me") button. Only the switch for the current mode is on:
 
