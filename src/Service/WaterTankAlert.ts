@@ -1,5 +1,5 @@
 import type { API, HAP, Logging, PlatformAccessory, PlatformConfig, Service } from 'homebridge';
-import Client from '../client.js';
+import type Client from '../client.js';
 import { alertServiceFor } from './serviceFor.js';
 import { statusAlerts } from '../unitStatusAlerts.js';
 
