@@ -13,8 +13,12 @@ import AirQualitySensor from './Service/AirQualitySensor.js';
 import HumiditySensor from './Service/HumiditySensor.js';
 import TemperatureSensor from './Service/TemperatureSensor.js';
 import ModeSwitch from './Service/ModeSwitch.js';
+import FilterMaintenance from './Service/FilterMaintenance.js';
+import WaterTankAlert from './Service/WaterTankAlert.js';
+import UnitFaultAlert from './Service/UnitFaultAlert.js';
 import Client from './client.js';
 import { warnAboutLegacyConfig } from './legacyConfig.js';
+import { enabledStatusAlerts } from './unitStatusAlerts.js';
 import { PLATFORM_NAME, PLUGIN_NAME } from './settings.js';
 
 export default (api: API) => {
@@ -108,6 +112,9 @@ class DaikinAirPurifier {
   private humiditySensor: HumiditySensor;
   private temperatureSensor: TemperatureSensor;
   private modeSwitch: ModeSwitch;
+  private filterMaintenance: FilterMaintenance;
+  private waterTankAlert: WaterTankAlert;
+  private unitFaultAlert: UnitFaultAlert;
 
   constructor(log: Logging, config: PlatformConfig, api: API, accessory: PlatformAccessory) {
     const hap = api.hap;
@@ -122,6 +129,13 @@ class DaikinAirPurifier {
     this.humiditySensor = new HumiditySensor(this.client, hap, log, config, api, accessory);
     this.temperatureSensor = new TemperatureSensor(this.client, hap, log, config, api, accessory);
     this.modeSwitch = new ModeSwitch(this.client, hap, log, config, api, this.airPurifier.getService(), accessory);
+    const alerts = enabledStatusAlerts(config.statusAlerts, log);
+    const purifier = this.airPurifier.getService();
+    this.filterMaintenance = new FilterMaintenance(
+      this.client, hap, log, config, api, purifier, accessory, alerts.includes('filter'),
+    );
+    this.waterTankAlert = new WaterTankAlert(this.client, hap, log, config, api, purifier, accessory, alerts.includes('water'));
+    this.unitFaultAlert = new UnitFaultAlert(this.client, hap, log, config, api, purifier, accessory, alerts.includes('fault'));
 
     log.info('Daikin Air Purifier is initialized.');
     this.refresh();
@@ -142,6 +156,9 @@ class DaikinAirPurifier {
       await this.humiditySensor.identify();
       await this.temperatureSensor.identify();
       await this.modeSwitch.identify();
+      await this.filterMaintenance.identify();
+      await this.waterTankAlert.identify();
+      await this.unitFaultAlert.identify();
     } catch (error) {
       this.log.error('Unable to refresh Daikin Air Purifier state:', (error as Error).message);
     }

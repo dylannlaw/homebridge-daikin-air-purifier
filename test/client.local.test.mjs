@@ -33,7 +33,8 @@ describe('reading status from the purifier', () => {
     assert.equal(info.airPurifier.pow, '1');
     assert.equal(info.airPurifier.mode, '0');
     assert.equal(info.sensorInfo.htemp, '0.0');
-    assert.equal(info.unitStatus.unit_err, '0000');
+    // Not read yet, so unknown: '-' raises no status alert (see src/unitStatusAlerts.ts).
+    assert.equal(info.unitStatus.unit_err, '-');
   });
 
   test('serves reads from the cache until cacheDuration has passed', async () => {

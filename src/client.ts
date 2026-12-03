@@ -106,7 +106,8 @@ class Client {
         dust: DustLevel.Excellent,
         odor: OdorLevel.Excellent,
       },
-      unitStatus: { filter: '0', strmr_cln: '0', water_supply: '0', unit_err: '0000' },
+      // '-' means not read yet: it raises no status alert, whatever the alert values are (see unitStatusAlerts.ts).
+      unitStatus: { filter: '-', strmr_cln: '-', water_supply: '-', unit_err: '-' },
     };
 
     this.loadTokens();

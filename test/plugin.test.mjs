@@ -62,7 +62,7 @@ describe('plugin', () => {
     assert.equal(typeof api.registerPlatform.mock.calls[0].arguments[1], 'function');
   });
 
-  test('registers one new accessory with the information, purifier, humidifier, three sensor and three switch services', async () => {
+  test('registers one new accessory with the information, purifier, humidifier, three sensor, three switch and the default status alert services', async () => {
     const { api, services } = await startPlatform();
     assert.equal(api.registerPlatformAccessories.mock.callCount(), 1);
     const [pluginName, platformName, accessories] = api.registerPlatformAccessories.mock.calls[0].arguments;
@@ -73,6 +73,7 @@ describe('plugin', () => {
       hap.Service.AccessoryInformation.UUID, hap.Service.AirPurifier.UUID, hap.Service.HumidifierDehumidifier.UUID,
       hap.Service.AirQualitySensor.UUID, hap.Service.HumiditySensor.UUID, hap.Service.TemperatureSensor.UUID,
       hap.Service.Switch.UUID, hap.Service.Switch.UUID, hap.Service.Switch.UUID,
+      hap.Service.FilterMaintenance.UUID, hap.Service.ContactSensor.UUID,
     ]);
   });
 
@@ -100,7 +101,53 @@ describe('plugin', () => {
     const { accessory } = await startPlatform({ ...LOCAL_CONFIG, modeSwitches: ['eco'] }, [cached]);
     assert.deepEqual(switches(accessory).map((s) => s.subtype), ['mode-eco']);
     const purifier = accessory.getService(hap.Service.AirPurifier);
-    assert.deepEqual(purifier.linkedServices.map((s) => s.subtype), ['mode-eco']);
+    assert.deepEqual(purifier.linkedServices.filter((s) => s.subtype?.startsWith('mode-')).map((s) => s.subtype), ['mode-eco']);
+  });
+
+  test('reuses the status alert services on a restored accessory, and links them to the purifier', async () => {
+    const all = { ...LOCAL_CONFIG, statusAlerts: ['filter', 'water', 'fault'] };
+    const { accessory: cached } = await startPlatform(all);
+    const { accessory } = await startPlatform(all, [cached]);
+    const alerts = accessory.services.filter((s) => s.UUID === hap.Service.FilterMaintenance.UUID || s.UUID === hap.Service.ContactSensor.UUID);
+    assert.equal(alerts.length, 3);
+    const purifier = accessory.getService(hap.Service.AirPurifier);
+    assert.equal(purifier.linkedServices.filter((s) => alerts.includes(s)).length, 3);
+  });
+
+  test('removes and unlinks the status alerts that are turned off on a restored accessory', async () => {
+    const { accessory: cached } = await startPlatform();
+    const { accessory } = await startPlatform({ ...LOCAL_CONFIG, statusAlerts: ['fault'] }, [cached]);
+    const contacts = accessory.services.filter((s) => s.UUID === hap.Service.ContactSensor.UUID);
+    assert.deepEqual(contacts.map((s) => s.subtype), ['unit-fault']);
+    assert.equal(accessory.services.some((s) => s.UUID === hap.Service.FilterMaintenance.UUID), false);
+    const purifier = accessory.getService(hap.Service.AirPurifier);
+    assert.deepEqual(purifier.linkedServices.filter((s) => s.UUID === hap.Service.ContactSensor.UUID).map((s) => s.subtype), ['unit-fault']);
+    assert.equal(purifier.linkedServices.some((s) => s.UUID === hap.Service.FilterMaintenance.UUID), false);
+  });
+
+  test('removes the water alert, keeping filter and fault, when statusAlerts drops it', async () => {
+    const { accessory: cached } = await startPlatform({ ...LOCAL_CONFIG, statusAlerts: ['filter', 'water', 'fault'] });
+    const { accessory } = await startPlatform({ ...LOCAL_CONFIG, statusAlerts: ['filter', 'fault'] }, [cached]);
+    assert.deepEqual(accessory.services.filter((s) => s.UUID === hap.Service.ContactSensor.UUID).map((s) => s.subtype), ['unit-fault']);
+    assert.equal(accessory.services.some((s) => s.UUID === hap.Service.FilterMaintenance.UUID), true);
+    const purifier = accessory.getService(hap.Service.AirPurifier);
+    assert.deepEqual(purifier.linkedServices.filter((s) => s.UUID === hap.Service.ContactSensor.UUID).map((s) => s.subtype), ['unit-fault']);
+    assert.equal(purifier.linkedServices.some((s) => s.UUID === hap.Service.FilterMaintenance.UUID), true);
+  });
+
+  test('removes the fault alert, keeping filter and water, when statusAlerts drops it', async () => {
+    const { accessory: cached } = await startPlatform({ ...LOCAL_CONFIG, statusAlerts: ['filter', 'water', 'fault'] });
+    const { accessory } = await startPlatform({ ...LOCAL_CONFIG, statusAlerts: ['filter', 'water'] }, [cached]);
+    assert.deepEqual(accessory.services.filter((s) => s.UUID === hap.Service.ContactSensor.UUID).map((s) => s.subtype), ['water-tank']);
+    assert.equal(accessory.services.some((s) => s.UUID === hap.Service.FilterMaintenance.UUID), true);
+    const purifier = accessory.getService(hap.Service.AirPurifier);
+    assert.deepEqual(purifier.linkedServices.filter((s) => s.UUID === hap.Service.ContactSensor.UUID).map((s) => s.subtype), ['water-tank']);
+  });
+
+  test('shows no status alert services when statusAlerts is empty', async () => {
+    const { services } = await startPlatform({ ...LOCAL_CONFIG, statusAlerts: [] });
+    assert.equal(services.some((s) => s.UUID === hap.Service.FilterMaintenance.UUID), false);
+    assert.equal(services.some((s) => s.UUID === hap.Service.ContactSensor.UUID), false);
   });
 
   test('unregisters a cached accessory it no longer uses, such as one from an earlier name', async () => {

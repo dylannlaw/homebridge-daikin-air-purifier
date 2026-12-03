@@ -16,3 +16,28 @@ export function serviceFor(accessory: PlatformAccessory | undefined, type: Servi
   const service = new (type as unknown as new (name?: string, subtype?: string) => Service)(name, subtype);
   return accessory ? accessory.addService(service) : service;
 }
+
+/**
+ * An alert service (see unitStatusAlerts.ts) on the accessory and linked to the purifier's service, so it shows on the
+ * purifier's tile. When the alert is turned off, a service left on a restored accessory is unlinked and removed instead.
+ */
+export function alertServiceFor(
+  accessory: PlatformAccessory | undefined,
+  purifier: Service | undefined,
+  type: ServiceType,
+  enabled: boolean,
+  name: string,
+  subtype?: string,
+): Service | undefined {
+  const existing = subtype ? accessory?.getServiceById(type, subtype) : accessory?.getService(type);
+  if (!enabled) {
+    if (existing) {
+      purifier?.removeLinkedService(existing);
+      accessory?.removeService(existing);
+    }
+    return undefined;
+  }
+  const service = serviceFor(accessory, type, name, subtype);
+  purifier?.addLinkedService(service);
+  return service;
+}

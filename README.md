@@ -148,6 +148,7 @@ Only `host`, the purifier's local IP, is required. Leave the Daikin account sett
 | `host` | **Required in local mode**; **recommended in cloud mode** | Status is read from this IP first, which is much faster than the Daikin cloud; in cloud mode the cloud is the fallback. The purifier's local IP address, shown in the Daikin Smart App under the purifier's **Model information**. Give it a fixed IP in your router so it doesn't change. |
 | `cacheDuration` | Optional (default 60) | How often, in seconds, status is fetched. See [How often it checks, and rate limits](#how-often-it-checks-and-rate-limits). |
 | `modeSwitches` | Optional (default all three) | Which Daikin modes get a switch in HomeKit: `eco`, `pollen`, `circulator`. `[]` shows none. See [Mode switches](#mode-switches). |
+| `statusAlerts` | Optional (default `filter` and `fault`) | Which status alerts the plugin exposes: `filter`, `water`, `fault`. How the Home app displays them is not yet confirmed. `water` is off by default because it is not verified yet. `[]` shows none. See [Status alerts](#status-alerts). |
 | `username`, `password` | **Required for control**; also cloud status | The email and password you sign in to the [Daikin Smart App](https://apps.apple.com/app/id564109247) with. |
 | `clientSecret` | **Required for control**; also cloud status | The `client_secret` in the body of the app's `https://prod-dsioti.daikinsmartdb.jp/dsioti/oauth2/token` request. |
 | `terminalId` | **Required for control** | The `terminalid` query parameter of the app's `https://api.daikinsmartdb.jp/cleaner/set_control_info` request, sent when you change a setting in the app. Cloud status works without it. |
@@ -160,6 +161,7 @@ Advanced settings (`clientId`, `uuid`, `code`, `refreshToken`) are described in 
 - **The purifier tile** turns the purifier on or off. Open it to set the fan speed and switch between Auto and Manual.
 - **The humidifier** has its own tile, shown with the purifier, to turn humidifying on or off (cloud mode).
 - **Sensors** for temperature, humidity and air quality appear alongside it and can trigger automations.
+- **Status alerts** expose a filter, water tank and fault alert linked to the purifier. How the Home app shows them is not yet confirmed. See [Status alerts](#status-alerts).
 
 ### Mode switches
 
@@ -179,10 +181,23 @@ HomeKit's **Auto** is the purifier's おまかせ (omakase, "leave it to me") bu
 
 Each change is one request, like any other control. In local mode, or without the control settings, the switches only show the current mode. Use `modeSwitches` to choose which switches appear.
 
+### Status alerts
+
+The purifier's status also reports three alerts. The plugin exposes each as a HomeKit service linked to the purifier, and how the Home app displays them has not been confirmed on a device. They use the status the plugin already reads, so they cost no extra requests:
+
+| Alert in HomeKit | What it shows |
+|---|---|
+| Filter | The purifier says the filter needs replacing. There is no filter life percentage, and no reset, because the plugin has no way to read or reset the filter's life. |
+| Water tank | The purifier reports that its water needs attention (humidifying). |
+| Fault | The purifier reports an error code. |
+
+Use `statusAlerts` to choose which appear. Filter and Fault are on by default; the Water tank alert is off by default, and you can turn it on with `statusAlerts`. The Water tank and Fault services report **Open** while the alert is on, and **Closed** otherwise. **These meanings are not yet confirmed on a real purifier**, so check them on your own purifier before relying on them. See [Status alerts in how it works](https://github.com/dylannlaw/homebridge-daikin-air-purifier/blob/master/docs/guides/how-it-works.md#status-alerts).
+
 ## Limitations
 
 - **No local control.** Newer purifier firmware (for example `3_15_0`) has removed local control, so control always goes through the Daikin cloud, the same way the Daikin Smart App does. Local mode is read-only.
 - **Cloud status and control are new** and not yet confirmed working end to end. The login follows the Daikin Smart App's current login. If it fails, the log says why. With `host` set, status keeps coming from the purifier anyway.
+- **Status alerts are unverified.** Which values of the purifier's status mean a filter, water or fault alert is not confirmed on a real purifier. See [Status alerts](#status-alerts).
 - **One model and firmware tested.** Only the MCK70W on firmware 3.17.0-g4 has been tested. Other firmware versions and other Daikin purifiers that use the Daikin Smart App may work, but aren't confirmed.
 
 ## Good to know
