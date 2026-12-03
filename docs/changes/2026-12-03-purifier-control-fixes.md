@@ -65,3 +65,7 @@ Four fixes to the purifier and humidifier tiles:
 - Check the Auto/Manual toggle and its interaction with the fan slider in the Home app with `npm run homebridge:local`.
 - Decide whether `setActive(ACTIVE)` should also keep the mode when the purifier is off (see the known limitation above).
 - Control writes before the first successful status read are built from default state (`pow` 0), so a write could switch a running purifier off. This is pre-existing and wants its own change.
+
+## Build fix in the same pull request
+
+The Homebridge-version jobs in CI failed to build on every branch, `master` included: TypeScript 6 no longer loads Node's types unless they're listed, and the build only got them through the Homebridge version in the lockfile (2.5.0). Installing Homebridge 2.0 to 2.4 for those jobs dropped them. `tsconfig.json` now lists `"types": ["node"]`. Checked locally: the build and tests pass with Homebridge 2.0.0, 2.4.0 and latest. No change to the published plugin's behaviour.
