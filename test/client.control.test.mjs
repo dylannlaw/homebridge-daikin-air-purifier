@@ -1,9 +1,11 @@
 import { describe, test, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CLOUD_UNIT, DEVICE_ID, DEVICE_PASSWORD, HOST, LOGIN, PASSWORD_CONFIG, SET, TOKEN, hap, flushSet, makeClient, mockServers,
+  CLOUD_UNIT, DEVICE_ID, DEVICE_PASSWORD, HOST, LOGIN, PASSWORD_CONFIG, SET, TOKEN, hap, flushSet, makeClient, makeLog, mockServers,
   rejection, settle, tempStorage, writeTokens,
 } from './helpers.mjs';
+
+const { default: AirPurifier } = await import('../dist/Service/AirPurifier.js');
 
 const UNIT = `${HOST}/cleaner/get_unit_info`;
 
@@ -303,5 +305,88 @@ describe('Daikin API rate limit (HTTP 429)', () => {
     assert.ok(log.has('warn', 'rate limit'));
     await rejection(flushSet(mock, client.setControlInfo({ pow: '0' })));
     assert.equal(server.count(LOGIN), 1);
+  });
+});
+
+describe('HomeKit changes that arrive together', () => {
+  // The real client, so the optimistic cache update that the Auto/Manual and fan-speed handlers read is exercised.
+  const TargetState = hap.Characteristic.TargetAirPurifierState;
+  const ActiveState = hap.Characteristic.Active;
+
+  test('Manual, then Active, with the purifier on: one request keeps Manual and the humidity', async () => {
+    // readyClient's status is pow 1, mode 0, airvol 3, humd 2, so Manual keeps airvol 3 and the purifier stays on.
+    const { client, server } = await readyClient();
+    const purifier = new AirPurifier(client, hap, makeLog(), PASSWORD_CONFIG, { hap });
+    await flushSet(mock, Promise.all([
+      purifier.setTargetAirPurifierState(TargetState.MANUAL),
+      purifier.setActive(ActiveState.ACTIVE),
+    ]));
+    assert.equal(server.count(SET), 1);
+    assert.equal(server.last(SET).params.pow, '1');
+    assert.equal(server.last(SET).params.mode, '0');
+    assert.equal(server.last(SET).params.airvol, '3');
+    assert.equal(server.last(SET).params.humd, '2');
+  });
+
+  test('a fan speed, then Active, with the purifier on: one request keeps the speed and the humidity', async () => {
+    const { client, server } = await readyClient();
+    const purifier = new AirPurifier(client, hap, makeLog(), PASSWORD_CONFIG, { hap });
+    await flushSet(mock, Promise.all([
+      purifier.setRotationSpeed(35),
+      purifier.setActive(ActiveState.ACTIVE),
+    ]));
+    assert.equal(server.count(SET), 1);
+    assert.equal(server.last(SET).params.pow, '1');
+    assert.equal(server.last(SET).params.mode, '0');
+    assert.equal(server.last(SET).params.airvol, '2');
+    assert.equal(server.last(SET).params.humd, '2');
+  });
+
+  test('Manual, then a fan speed in the same second: one request with the fan speed', async () => {
+    const { client, server } = await readyClient();
+    const purifier = new AirPurifier(client, hap, makeLog(), PASSWORD_CONFIG, { hap });
+    await flushSet(mock, Promise.all([
+      purifier.setTargetAirPurifierState(TargetState.MANUAL),
+      purifier.setRotationSpeed(35),
+    ]));
+    assert.equal(server.count(SET), 1);
+    assert.equal(server.last(SET).params.mode, '0');
+    assert.equal(server.last(SET).params.airvol, '2');
+  });
+
+  test('a fan speed, then Manual in the same second: Manual keeps the speed the slider just set', async () => {
+    const { client, server } = await readyClient();
+    const purifier = new AirPurifier(client, hap, makeLog(), PASSWORD_CONFIG, { hap });
+    await flushSet(mock, Promise.all([
+      purifier.setRotationSpeed(35),
+      purifier.setTargetAirPurifierState(TargetState.MANUAL),
+    ]));
+    assert.equal(server.count(SET), 1);
+    assert.equal(server.last(SET).params.mode, '0');
+    assert.equal(server.last(SET).params.airvol, '2');
+  });
+
+  test('Auto, then a fan speed in the same second: the later fan speed wins, in Manual', async () => {
+    const { client, server } = await readyClient();
+    const purifier = new AirPurifier(client, hap, makeLog(), PASSWORD_CONFIG, { hap });
+    await flushSet(mock, Promise.all([
+      purifier.setTargetAirPurifierState(TargetState.AUTO),
+      purifier.setRotationSpeed(60),
+    ]));
+    assert.equal(server.count(SET), 1);
+    assert.equal(server.last(SET).params.mode, '0');
+    assert.equal(server.last(SET).params.airvol, '3');
+  });
+
+  test('a fan speed, then Auto in the same second: the later Auto wins', async () => {
+    const { client, server } = await readyClient();
+    const purifier = new AirPurifier(client, hap, makeLog(), PASSWORD_CONFIG, { hap });
+    await flushSet(mock, Promise.all([
+      purifier.setRotationSpeed(60),
+      purifier.setTargetAirPurifierState(TargetState.AUTO),
+    ]));
+    assert.equal(server.count(SET), 1);
+    assert.equal(server.last(SET).params.mode, '1');
+    assert.equal(server.last(SET).params.airvol, '0');
   });
 });

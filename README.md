@@ -157,7 +157,7 @@ Advanced settings (`clientId`, `uuid`, `code`, `refreshToken`) are described in 
 
 ## Using it in the Home app
 
-- **The purifier tile** turns the purifier on or off. Open it to set the fan speed and switch between Auto and Manual.
+- **The purifier tile** turns the purifier on or off. Open it to set the fan speed and switch between Auto (Daikin's Smart mode) and Manual (cloud mode). Choosing Manual keeps the current fan speed, or starts at Standard if the fan was off.
 - **The humidifier** has its own tile, shown with the purifier, to turn humidifying on or off (cloud mode).
 - **Sensors** for temperature, humidity and air quality appear alongside it and can trigger automations.
 
@@ -175,7 +175,7 @@ HomeKit's **Auto** is the purifier's おまかせ (omakase, "leave it to me") bu
 
 - Turning one on puts the purifier in that mode (turning it on if it's off) and turns the others off. In these modes the purifier picks its own fan speed.
 - Turning off the current mode's switch puts the purifier back in Auto.
-- Moving the fan speed slider switches to manual fan speed, so the mode switches turn off.
+- Moving the fan speed slider, or choosing Auto or Manual in the purifier tile, switches away from the mode, so the mode switches turn off.
 
 Each change is one request, like any other control. In local mode, or without the control settings, the switches only show the current mode. Use `modeSwitches` to choose which switches appear.
 
