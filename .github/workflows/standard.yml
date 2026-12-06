@@ -2,6 +2,8 @@ name: Standard
 
 on:
   pull_request:
+  # Lets you start a run by hand. A run that fails at startup cannot be re-run.
+  workflow_dispatch:
   push:
     branches: [master]
 
