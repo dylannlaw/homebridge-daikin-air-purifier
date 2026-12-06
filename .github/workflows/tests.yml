@@ -73,7 +73,7 @@ jobs:
       # can't read CODECOV_TOKEN, so a failed upload doesn't fail the build. Not run when another
       # workflow calls this one (release.yml), so a release never depends on Codecov.
       - name: Upload coverage to Codecov
-        if: matrix.node-version == '24.x' && github.workflow == 'Tests'
+        if: matrix.node-version == '26.x' && github.workflow == 'Tests'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: coverage/lcov.info
@@ -97,7 +97,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # One Node.js version that every Homebridge release above supports.
+      # One Node.js version that every Homebridge release above supports. Not 26.x: Homebridge 2.0.0
+      # declares "node": "^22 || ^24", so 24.x is the newest version all of them accept.
       - name: Use Node.js 24.x
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
