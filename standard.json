@@ -1,0 +1,9 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dylannlaw/engineering-standard/v1/standard.schema.json",
+  "standard": "1",
+  "commands": {
+    "verify": "npm run lint && npm test",
+    "uiCheck": "Run npm run homebridge:local and check the accessory in the Home app (see docs/guides/testing-locally.md)"
+  },
+  "sensitivePaths": ["src/client.ts", "config.schema.json", ".github/workflows/", ".github/scripts/"]
+}

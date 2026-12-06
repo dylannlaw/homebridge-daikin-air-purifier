@@ -23,6 +23,7 @@ Living files, written before a larger change is built.
 
 One per non-trivial change, newest first.
 
+- [2026-12-06 · Follow the shared engineering standard](changes/2026-12-06-engineering-standard.md): `AGENTS.md` keeps only this repository's rules; the shared process is in `docs/STANDARD.md`, and CI runs the shared standard check.
 - [2026-12-03 Fix Auto/Manual, Idle, humidity and the water level control](changes/2026-12-03-purifier-control-fixes.md)
 - [2026-11-29 Log the old-config warning through the Homebridge logger](changes/2026-11-29-legacy-warning-logger.md)
 - [2026-11-28 Say the plugin is unofficial, and what cloud mode risks](changes/2026-11-28-unofficial-disclaimer.md)
