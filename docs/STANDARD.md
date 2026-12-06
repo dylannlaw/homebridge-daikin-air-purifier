@@ -60,6 +60,10 @@ When the work ships, mark the plan **approved and implemented**, link its change
 - **Migrations:** never edit one that already exists; add a new one.
 - **New settings or environment variables** are documented before they are used.
 - **Keep dependencies few.** Adding one needs a line in the change note saying why nothing existing would do.
+- **Install the latest version.** When you add or upgrade a package, library, tool or GitHub Action, use the latest stable release, not a version remembered from training data or copied from an old example. Look it up in the registry first (for example `npm view <package> version`, `pip index versions <package>`, or the project's releases page) and install it explicitly (`pnpm add <package>@latest`). No pre-releases (alpha, beta, rc, canary) unless the plan says why.
+  - If the latest version doesn't work with the rest of the stack (a peer dependency, the runtime version, a breaking change you can't take now), use the newest version that does, and say in the change note which version you picked and why.
+  - For a new major version, read its changelog or migration guide before upgrading, and treat it as its own change.
+  - Commit the lockfile, so everyone and CI install exactly what was tested.
 
 ## 5. Verify
 
