@@ -120,3 +120,6 @@ dist
 .pnp.*
 # Local test Homebridge (scripts/local-homebridge.sh)
 .homebridge-local/
+
+
+.codegraph/
