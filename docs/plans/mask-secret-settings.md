@@ -43,4 +43,4 @@ Docs: I checked `README.md` (Configuration) and `docs/guides/how-it-works.md` (A
 
 ## Open questions
 
-- Four sibling fix PRs may each bump to 2.1.6. Whichever merges second has to bump the version again (to 2.1.7 and so on) and renumber its `CHANGELOG.md` entry before it can merge.
+- Four sibling fix PRs may each bump to 2.1.6. Whichever merges second has to bump the version again (to 2.1.7 and so on) and renumber its `CHANGELOG.md` entry before it can merge. **Resolved:** all four fixes ship together in one 2.1.6 release.

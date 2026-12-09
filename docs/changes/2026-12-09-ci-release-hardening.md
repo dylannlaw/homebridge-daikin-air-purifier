@@ -54,6 +54,15 @@ Options considered:
 - ❌ The artifact handoff between `build` and `publish`.
 - ❌ The `standard-ref` pin on a pull request: the Standard job's log has not been checked for the pinned commit.
 
+## Security audit
+
+The combined 2.1.6 branch was audited (`security-auditor`, large tier): no critical, high or medium findings; `npm audit --omit=dev` reports nothing. Low:
+
+- `standard.yml`: the `uses:` SHA and `standard-ref` must match, but only `standard-ref` is covered by the Renovate custom manager. `uses:` is bumped by Dependabot (or Renovate's own github-actions manager), so the two can be updated in separate pull requests and disagree for a while. Check both lines on any pull request that bumps one.
+- `should-release.sh` and `release.yml` print changed file paths without escaping. They only run on code already merged to `master`, so no untrusted input reaches them.
+
+Not checked: a real Actions run of the build and publish split, npm trusted publishing with a tarball, the engineering-standard workflow at the pinned commit, and the Homebridge UI's rendering of the masked fields.
+
 ## Follow-ups
 
 For the maintainer to decide:

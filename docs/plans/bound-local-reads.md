@@ -44,7 +44,7 @@ Out of scope: cloud reads. They go over TLS to fixed Daikin hosts, and the princ
 
 ## Open questions
 
-- Sibling security PRs may also bump to 2.1.6; whichever merges second must re-bump (2.1.7) and move its CHANGELOG entry.
+- Sibling security PRs may also bump to 2.1.6; whichever merges second must re-bump (2.1.7) and move its CHANGELOG entry. **Resolved:** all four fixes ship together in one 2.1.6 release.
 - Is `JSON.parse` of a `{`-prefixed string wanted, or should JSON replies simply be ignored (fall to defaults)? Picked: parse, to keep the object path meaningful.
 - axios `timeout` is a socket idle timeout, so a slow drip under 64 KiB can hold one request open; only one refresh runs at a time, so it is left as a follow-up.
 

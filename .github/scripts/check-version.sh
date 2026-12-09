@@ -27,9 +27,9 @@ require_semver() {
   fi
 }
 
-require_semver NEW "$NEW" package.json
-require_semver LOCK "$LOCK" package-lock.json
-require_semver OLD "$OLD" package.json
+require_semver "The version" "$NEW" package.json
+require_semver "The version" "$LOCK" package-lock.json
+require_semver "The base branch's version" "$OLD" package.json
 
 # 1 if $1 > $2, 0 if equal, -1 if lower (MAJOR.MINOR.PATCH only).
 compare() {

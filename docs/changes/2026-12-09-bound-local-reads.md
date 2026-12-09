@@ -20,7 +20,7 @@ A device on the LAN that answers for the purifier's IP could exhaust Homebridge'
 ## Files
 
 - `src/client.ts`: `LOCAL_READ_OPTIONS`, both local reads, JSON text branch, `pickStrings`, `fetchUnitInfo` filter.
-- `test/client.local.test.mjs`: four new tests. Two (size and redirect options; filtering of keys and types) reproduced the bug before the fix. The JSON-text test and the redirect-fallback test were added with the fix.
+- `test/client.local.test.mjs`: four new tests. Two reproduced the bug before the fix: the options test (size limit, no redirects, text), which is the regression test for redirects, and the key-and-type filter test. The JSON-text test and the redirect-fallback test were added with the fix; the fallback test would also have passed before it, because a 302 already failed the status check, so it only covers what happens next.
 - `test/helpers.mjs`: the mock server records `maxContentLength`, `maxRedirects` and `responseType` on each request.
 - `docs/plans/bound-local-reads.md`: status set to approved and implemented.
 - `docs/changes/2026-12-09-bound-local-reads.md`: this note.
@@ -42,6 +42,6 @@ A device on the LAN that answers for the purifier's IP could exhaust Homebridge'
 
 ## Follow-ups
 
-- Version: this change makes no version bump. The combined branch makes 2.1.6 and adds its CHANGELOG entry. If another security PR merges first, the second re-bumps to 2.1.7.
+- Version: this change makes no version bump of its own; it ships in the combined 2.1.6 release with the other three security fixes.
 - axios `timeout` is an idle timeout, so a slow drip of under 64 KiB can hold one read open. Only one refresh runs at a time; a total deadline is left for later.
 - Enum validation of values could follow the key and type filter.

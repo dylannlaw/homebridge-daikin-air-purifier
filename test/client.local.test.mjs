@@ -56,7 +56,7 @@ describe('reading status from the purifier', () => {
     assert.equal(info.airPurifier.mode, '0');
   });
 
-  test('treats a redirect from the local IP as a failed read and reads the cloud instead', async () => {
+  test('falls back to the cloud when the local IP answers with a redirect', async () => {
     const server = mockServers({ [UNIT]: () => [302, '', { location: 'http://example.invalid/' }] });
     const { client, log } = makeClient(PASSWORD_CONFIG);
     const info = await client.getUnitInfo();

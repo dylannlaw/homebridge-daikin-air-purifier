@@ -29,7 +29,8 @@ const MIN_LOCAL_CACHE_DURATION_S = 15;
 const MIN_CLOUD_CACHE_DURATION_S = 60;
 // The spec's example port, used when it isn't configured and there's no local IP to read it from.
 const DEFAULT_PORT = '30050';
-// The purifier's local replies are about 300 bytes of text: cap size and time, never follow a redirect, and parse JSON ourselves.
+// The purifier's local replies are about 300 bytes of text: cap their size, never follow a redirect, and parse JSON ourselves.
+// axios's timeout only fires when the connection goes idle, so it doesn't cap a reply that keeps trickling in.
 const LOCAL_READ_OPTIONS = { timeout: 10000, maxContentLength: 64 * 1024, maxRedirects: 0, responseType: 'text' } as const;
 // Settings that only matter for control. If any is set while control is off, the log says which ones are missing.
 const CONTROL_SETTINGS = ['username', 'password', 'clientSecret', 'terminalId', 'port', 'code', 'refreshToken'];
