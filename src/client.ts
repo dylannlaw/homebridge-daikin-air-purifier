@@ -29,6 +29,8 @@ const MIN_LOCAL_CACHE_DURATION_S = 15;
 const MIN_CLOUD_CACHE_DURATION_S = 60;
 // The spec's example port, used when it isn't configured and there's no local IP to read it from.
 const DEFAULT_PORT = '30050';
+// The purifier's local replies are about 300 bytes of text: cap size and time, never follow a redirect, and parse JSON ourselves.
+const LOCAL_READ_OPTIONS = { timeout: 10000, maxContentLength: 64 * 1024, maxRedirects: 0, responseType: 'text' } as const;
 // Settings that only matter for control. If any is set while control is off, the log says which ones are missing.
 const CONTROL_SETTINGS = ['username', 'password', 'clientSecret', 'terminalId', 'port', 'code', 'refreshToken'];
 
@@ -238,14 +240,31 @@ class Client {
     }
     if (info) {
       this.unitInfo = {
-        airPurifier: { ...this.unitInfo.airPurifier, ...info.ctrl_info },
-        sensorInfo: { ...this.unitInfo.sensorInfo, ...info.sensor_info },
-        unitStatus: { ...this.unitInfo.unitStatus, ...info.unit_status },
+        airPurifier: this.pickStrings(this.unitInfo.airPurifier, info.ctrl_info),
+        sensorInfo: this.pickStrings(this.unitInfo.sensorInfo, info.sensor_info),
+        unitStatus: this.pickStrings(this.unitInfo.unitStatus, info.unit_status),
       };
     }
     // Set this on failure too, so an unreachable device isn't retried on every characteristic read.
     this.unitInfoFetchedAt = Date.now();
     return this.unitInfo;
+  }
+
+  /**
+   * Returns `defaults` with only the keys it already has replaced, and only by text values, so a reply can't add
+   * fields or change their type.
+   */
+  private pickStrings<T extends object>(defaults: T, incoming: unknown): T {
+    const picked = { ...defaults };
+    if (incoming && typeof incoming === 'object') {
+      for (const key of Object.keys(defaults)) {
+        const value = Object.hasOwn(incoming, key) ? (incoming as Record<string, unknown>)[key] : undefined;
+        if (typeof value === 'string') {
+          (picked as Record<string, unknown>)[key] = value;
+        }
+      }
+    }
+    return picked;
   }
 
   private async fetchCloudUnitInfo(): Promise<UnitInfoResponse | null> {
@@ -275,13 +294,20 @@ class Client {
     const url = `http://${this.config.host}/cleaner/get_unit_info`;
     try {
       this.log.debug(`[GET] ${url}`);
-      const result = await axios.get<string | UnitInfoResponse>(url, { timeout: 10000 });
-      const info = typeof result.data === 'string' ? this.parseUnitInfo(result.data) : (result.data ?? {});
+      const result = await axios.get<string | UnitInfoResponse>(url, LOCAL_READ_OPTIONS);
+      const { data } = result;
+      let info: unknown = data;
+      if (typeof data === 'string') {
+        info = data.trimStart().startsWith('{') ? JSON.parse(data) : this.parseUnitInfo(data);
+      }
+      if (!info || typeof info !== 'object' || Array.isArray(info)) {
+        info = {};
+      }
       if (this.localStatusFailing) {
         this.log.info('Reading status from the purifier\'s local IP again.');
       }
       this.localStatusFailing = false;
-      return info;
+      return info as UnitInfoResponse;
     } catch (error) {
       const message = (error as AxiosError)?.message;
       if (this.localStatusFailing) {
@@ -438,7 +464,7 @@ class Client {
       const url = `http://${this.config.host}/common/basic_info`;
       // The response includes the purifier's own credentials (id, pw), so it is never logged.
       this.log.debug(`[GET] ${url}`);
-      const { data } = await axios.get<string>(url, { timeout: 10000 });
+      const { data } = await axios.get<string>(url, LOCAL_READ_OPTIONS);
       let port: string | undefined;
       try {
         port = typeof data === 'string' ? this.parseResponse(data).port : undefined;

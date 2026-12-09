@@ -1,7 +1,7 @@
 import { describe, test, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  HOST, LOCAL_CONFIG, LOGIN, PASSWORD_CONFIG, hap, makeClient, mockServers, rejection, settle, tempStorage, writeTokens,
+  CLOUD_UNIT, HOST, LOCAL_CONFIG, LOGIN, PASSWORD_CONFIG, hap, makeClient, mockServers, rejection, settle, tempStorage, writeTokens,
 } from './helpers.mjs';
 
 const UNIT = `${HOST}/cleaner/get_unit_info`;
@@ -24,6 +24,46 @@ describe('reading status from the purifier', () => {
     const info = await client.getUnitInfo();
     assert.equal(info.airPurifier.pow, '0');
     assert.equal(info.sensorInfo.htemp, '20.5');
+  });
+
+  test('limits local reads in size and does not follow redirects', async () => {
+    const server = mockServers();
+    const { client } = makeClient({ ...PASSWORD_CONFIG, port: undefined });
+    await client.getUnitInfo();
+    await client.ensurePort();
+    for (const key of [UNIT, `${HOST}/common/basic_info`]) {
+      const request = server.last(key);
+      assert.ok(request.maxContentLength > 0 && request.maxContentLength <= 64 * 1024, `${key} has a size limit`);
+      assert.equal(request.maxRedirects, 0, `${key} does not follow redirects`);
+      assert.equal(request.responseType, 'text', `${key} is read as text`);
+    }
+  });
+
+  test('keeps only the expected fields, as text, from a local reply', async () => {
+    mockServers({ [UNIT]: () => [200, { ctrl_info: { pow: { on: true }, mode: '1', extra: 'x' }, sensor_info: { htemp: 21 }, other: { a: '1' } }] });
+    const { client } = makeClient();
+    const info = await client.getUnitInfo();
+    assert.deepEqual(info.airPurifier, { pow: '0', mode: '1', airvol: '0', humd: '0' });
+    assert.equal(info.sensorInfo.htemp, '0.0');
+    assert.equal('other' in info, false);
+  });
+
+  test('parses a local reply sent as JSON text', async () => {
+    mockServers({ [UNIT]: () => [200, '{"ctrl_info":{"pow":"1"}}'] });
+    const { client } = makeClient();
+    const info = await client.getUnitInfo();
+    assert.equal(info.airPurifier.pow, '1');
+    assert.equal(info.airPurifier.mode, '0');
+  });
+
+  test('treats a redirect from the local IP as a failed read and reads the cloud instead', async () => {
+    const server = mockServers({ [UNIT]: () => [302, '', { location: 'http://example.invalid/' }] });
+    const { client, log } = makeClient(PASSWORD_CONFIG);
+    const info = await client.getUnitInfo();
+    assert.equal(server.count(UNIT), 1);
+    assert.equal(server.count(CLOUD_UNIT), 1);
+    assert.equal(info.sensorInfo.htemp, '22.5');
+    assert.ok(log.has('warn', 'Reading it from the Daikin cloud instead.'));
   });
 
   test('keeps default values for fields the purifier leaves out', async () => {
