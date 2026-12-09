@@ -76,6 +76,16 @@ describe('reading status from the purifier', () => {
     assert.equal(info.unitStatus.unit_err, '0000');
   });
 
+  test('keeps the defaults when a local reply is not an object', async () => {
+    for (const reply of [[], null]) {
+      mockServers({ [UNIT]: () => [200, reply] });
+      const { client } = makeClient();
+      const info = await client.getUnitInfo();
+      assert.deepEqual(info.airPurifier, { pow: '0', mode: '0', airvol: '0', humd: '0' });
+      assert.equal(info.sensorInfo.htemp, '0.0');
+    }
+  });
+
   test('serves reads from the cache until cacheDuration has passed', async () => {
     mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
     const server = mockServers();
