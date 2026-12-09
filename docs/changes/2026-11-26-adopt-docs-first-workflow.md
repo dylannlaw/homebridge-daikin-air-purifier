@@ -1,5 +1,7 @@
 # Adopt the docs-first workflow
 
+> Superseded by [2026-12-09 · Publish only an allowlist of files](2026-12-09-publish-files-allowlist.md) for how the package's contents are chosen.
+
 ## Summary
 
 Changes now follow a docs-first process: read the history, plan larger changes, build, verify, update the docs, record a change note, open a PR. It is written down in plain files so any contributor or coding agent can follow it.
