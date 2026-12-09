@@ -17,6 +17,20 @@ OLD=$(git show "$BASE:package.json" | node -p 'JSON.parse(require("node:fs").rea
 NEW=$(node -p 'require("./package.json").version')
 LOCK=$(node -p 'require("./package-lock.json").version')
 
+# Exits 1 if VALUE is not MAJOR.MINOR.PATCH. Never prints the value: it comes from the pull request and
+# could carry GitHub workflow commands.
+require_semver() {
+  local name="$1" value="$2" file="$3"
+  if ! [[ "$value" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "::error file=$file::$name in $file is not MAJOR.MINOR.PATCH."
+    exit 1
+  fi
+}
+
+require_semver NEW "$NEW" package.json
+require_semver LOCK "$LOCK" package-lock.json
+require_semver OLD "$OLD" package.json
+
 # 1 if $1 > $2, 0 if equal, -1 if lower (MAJOR.MINOR.PATCH only).
 compare() {
   node -e '
@@ -25,11 +39,6 @@ compare() {
     console.log(0);
   ' "$1" "$2"
 }
-
-if ! [[ "$NEW" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "::error file=package.json::Version $NEW is not MAJOR.MINOR.PATCH."
-  exit 1
-fi
 
 CMP=$(compare "$NEW" "$OLD")
 if [ "$CMP" = "-1" ]; then

@@ -18,11 +18,13 @@ Living files, written before a larger change is built.
 - [Read status from the local IP first](plans/local-status-first.md) (implemented)
 - [Switches for the purifier's Eco, Pollen and Circulator modes](plans/mode-switches.md) (implemented)
 - [Make the cloud API calls follow the OpenAPI reference](plans/align-api-with-openapi.md) (implemented)
+- [CI and release hardening](plans/ci-release-hardening.md) (implemented)
 
 ## Change notes
 
 One per non-trivial change, newest first.
 
+- [2026-12-09 · CI and release hardening](changes/2026-12-09-ci-release-hardening.md): The version check and release guard validate versions before printing them, the standard check is pinned to a commit, and the publish job only publishes the tarball built by a read-only job.
 - [2026-12-06 · Release on Node 26](changes/2026-12-06-node-26.md): The release job and the Codecov upload run on Node 26, the newest LTS in `engines`. The Homebridge compatibility job stays on Node 24, because Homebridge 2.0.0 doesn't accept 26.
 - [2026-12-06 · Let the Standard check be started by hand](changes/2026-12-06-workflow-dispatch.md): `standard.yml` has `workflow_dispatch:`, so a failed run can be restarted by hand.
 - [2026-12-06 · Follow the shared engineering standard](changes/2026-12-06-engineering-standard.md): `AGENTS.md` keeps only this repository's rules; the shared process is in `docs/STANDARD.md`, and CI runs the shared standard check.

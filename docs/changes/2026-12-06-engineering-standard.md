@@ -1,5 +1,7 @@
 # Follow the shared engineering standard
 
+> Superseded by [2026-12-09 · CI and release hardening](2026-12-09-ci-release-hardening.md) for how the standard check is pinned.
+
 ## Summary
 
 `AGENTS.md` now points at the shared engineering standard, copied into `docs/STANDARD.md`, and keeps only what is specific to this repository. `standard.json` names the verify command and sensitive paths, and CI runs the shared standard check.
