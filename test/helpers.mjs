@@ -81,6 +81,7 @@ export function mockServers(overrides = {}) {
     const request = {
       method: config.method, key, params: config.params ?? {}, body, headers: sent,
       authorization: sent?.get?.('authorization'), contentType: sent?.get?.('content-type'),
+      maxContentLength: config.maxContentLength, maxRedirects: config.maxRedirects, responseType: config.responseType,
     };
     requests.push(request);
     const route = routes[key];
