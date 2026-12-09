@@ -2,7 +2,7 @@
   "displayName": "Homebridge Daikin Air Purifier",
   "name": "@dylannlaw/homebridge-daikin-air-purifier",
   "type": "module",
-  "version": "2.1.5",
+  "version": "2.1.6",
   "description": "Homebridge plugin for Daikin Air Purifier",
   "license": "Apache-2.0",
   "homepage": "https://github.com/dylannlaw/homebridge-daikin-air-purifier#readme",
@@ -18,6 +18,11 @@
     "homebridge": "^2.0.0"
   },
   "main": "dist/index.js",
+  "files": [
+    "dist",
+    "config.schema.json",
+    "CHANGELOG.md"
+  ],
   "scripts": {
     "lint": "eslint . --max-warnings=0",
     "build": "rimraf ./dist && tsc",
