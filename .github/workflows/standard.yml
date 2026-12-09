@@ -16,7 +16,9 @@ concurrency:
 
 jobs:
   standard:
-    uses: dylannlaw/engineering-standard/.github/workflows/standard-check.yml@v1
+    uses: dylannlaw/engineering-standard/.github/workflows/standard-check.yml@6be4a5441975abe72d945af929ba543b2e3c17d7 # v1
     # Remove once the repository passes, so drift fails the pull request.
     with:
+      # Must match the commit in `uses:` above, so the called workflow checks against the same version.
+      standard-ref: 6be4a5441975abe72d945af929ba543b2e3c17d7 # v1
       warn-only: true

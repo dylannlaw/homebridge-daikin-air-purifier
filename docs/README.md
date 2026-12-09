@@ -18,6 +18,7 @@ Living files, written before a larger change is built.
 - [Read status from the local IP first](plans/local-status-first.md) (implemented)
 - [Switches for the purifier's Eco, Pollen and Circulator modes](plans/mode-switches.md) (implemented)
 - [Make the cloud API calls follow the OpenAPI reference](plans/align-api-with-openapi.md) (implemented)
+- [CI and release hardening](plans/ci-release-hardening.md) (implemented)
 - [Publish only an allowlist of files](plans/publish-files-allowlist.md) (implemented)
 - [Bound and filter what the purifier's local IP can send back](plans/bound-local-reads.md) (implemented)
 - [Mask secret settings in the Homebridge UI](plans/mask-secret-settings.md) (implemented)
@@ -26,6 +27,7 @@ Living files, written before a larger change is built.
 
 One per non-trivial change, newest first.
 
+- [2026-12-09 · CI and release hardening](changes/2026-12-09-ci-release-hardening.md): The version check and release guard validate versions before printing them, the standard check is pinned to a commit, and the publish job only publishes the tarball built by a read-only job.
 - [2026-12-09 · Publish only an allowlist of files](changes/2026-12-09-publish-files-allowlist.md): `package.json` `files` lists what the npm package ships, and `.npmignore` is gone.
 - [2026-12-09 · Bound and filter local reads from the purifier's IP](changes/2026-12-09-bound-local-reads.md): local replies are capped at 64 KiB, never followed as redirects, and only known text fields are kept.
 - [2026-12-09 · Mask secret settings in the Homebridge UI](changes/2026-12-09-mask-secret-settings.md): Client Secret, Terminal ID, Authorization Code and Refresh Token show as masked inputs, like the password.
