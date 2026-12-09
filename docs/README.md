@@ -18,6 +18,7 @@ Living files, written before a larger change is built.
 - [Read status from the local IP first](plans/local-status-first.md) (implemented)
 - [Switches for the purifier's Eco, Pollen and Circulator modes](plans/mode-switches.md) (implemented)
 - [Make the cloud API calls follow the OpenAPI reference](plans/align-api-with-openapi.md) (implemented)
+- [Publish only an allowlist of files](plans/publish-files-allowlist.md) (implemented)
 - [Bound and filter what the purifier's local IP can send back](plans/bound-local-reads.md) (implemented)
 - [Mask secret settings in the Homebridge UI](plans/mask-secret-settings.md) (implemented)
 
@@ -25,6 +26,7 @@ Living files, written before a larger change is built.
 
 One per non-trivial change, newest first.
 
+- [2026-12-09 · Publish only an allowlist of files](changes/2026-12-09-publish-files-allowlist.md): `package.json` `files` lists what the npm package ships, and `.npmignore` is gone.
 - [2026-12-09 · Bound and filter local reads from the purifier's IP](changes/2026-12-09-bound-local-reads.md): local replies are capped at 64 KiB, never followed as redirects, and only known text fields are kept.
 - [2026-12-09 · Mask secret settings in the Homebridge UI](changes/2026-12-09-mask-secret-settings.md): Client Secret, Terminal ID, Authorization Code and Refresh Token show as masked inputs, like the password.
 - [2026-12-06 · Release on Node 26](changes/2026-12-06-node-26.md): The release job and the Codecov upload run on Node 26, the newest LTS in `engines`. The Homebridge compatibility job stays on Node 24, because Homebridge 2.0.0 doesn't accept 26.
