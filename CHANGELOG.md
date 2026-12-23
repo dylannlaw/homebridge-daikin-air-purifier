@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file. Every pull requ
 
 Versions 0.2.3 and 1.0.0 to 1.0.4 were never published: the patch number used to come from the release workflow's run number.
 
+## [2.1.6](https://github.com/dylannlaw/homebridge-daikin-air-purifier/compare/v2.1.5...v2.1.6) (2026-12-09)
+
+
+### Bug Fixes
+
+* the Client Secret, Terminal ID, Authorization Code and Refresh Token are now hidden in the Homebridge settings form, like the password, so they don't show in screenshots or screen-shares
+* status read from the purifier's local IP is now limited to 64 KB, redirects are no longer followed, and only the expected status fields are kept, so another device on your network can't overload Homebridge or slip unexpected values into the purifier's status or its control requests
+* the npm package now contains only the plugin, its settings form and the docs, and no repository tooling files
+
+### Security
+
+* releases are now built and tested in one job and published from a separate job that installs nothing, so no dependency code runs where the npm publishing credentials are
+
 ## [2.1.5](https://github.com/dylannlaw/homebridge-daikin-air-purifier/compare/v2.1.4...v2.1.5) (2026-12-03)
 
 

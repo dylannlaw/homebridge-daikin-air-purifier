@@ -26,7 +26,7 @@ CHANGED=$(git diff --name-only "$BEFORE" HEAD)
 CODE=$(printf '%s\n' "$CHANGED" | grep -E '^(src/|config\.schema\.json$|tsconfig\.json$)' || true)
 if [ -n "$CODE" ]; then
   echo "Plugin files changed:"
-  printf '  %s\n' $CODE
+  printf '%s\n' "$CODE" | sed 's/^/  /'
   echo "release=true"
   exit 0
 fi

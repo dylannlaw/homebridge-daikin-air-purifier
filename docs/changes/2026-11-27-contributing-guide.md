@@ -1,5 +1,7 @@
 # Add a contributing guide
 
+> Superseded by [2026-12-09 · Publish only an allowlist of files](2026-12-09-publish-files-allowlist.md) for how the package's contents are chosen.
+
 ## Summary
 
 A new `CONTRIBUTING.md` welcomes contributors: ways to help, keeping secrets private, project setup, the pull request steps and the license. The README's contributing link points to it.

@@ -10,8 +10,9 @@
 #
 # Security (the repo is public, so pull requests can come from anyone):
 # - This workflow only runs on pushes to master, never on pull requests, so fork code never sees secrets.
-# - The test job only reads the repo. Only the release job can write, and only its publish step gets
-#   the npm token.
+# - The test and build jobs only read the repo. Build lints, tests and packs one tarball and uploads it.
+# - Only the publish job can write. It has no checkout and installs nothing: it downloads that tarball
+#   and publishes it with --ignore-scripts, so no repository or dependency code runs next to the npm token.
 # - Third-party actions are pinned to a commit SHA. Dependabot proposes updates.
 name: Release
 
@@ -59,6 +60,11 @@ jobs:
         run: |
           NAME=$(node -p "require('./package.json').name")
           VERSION=$(node -p "require('./package.json').version")
+          # The version comes from the pull request: never print it before it is known to be plain digits.
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error file=package.json::The version in package.json is not MAJOR.MINOR.PATCH."
+            exit 1
+          fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
           if npm view "$NAME@$VERSION" version > /dev/null 2>&1; then
@@ -79,6 +85,10 @@ jobs:
 
           # Never publish a version lower than the latest one, which would move users backwards.
           LATEST=$(npm view "$NAME" dist-tags.latest 2>/dev/null || echo 0.0.0)
+          if ! [[ "$LATEST" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The latest version on npm is not MAJOR.MINOR.PATCH."
+            exit 1
+          fi
           if [ "$(printf '%s\n%s\n' "$LATEST" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]; then
             echo "::error file=package.json::$VERSION is lower than $LATEST on npm."
             exit 1
@@ -98,15 +108,15 @@ jobs:
     if: needs.changes.outputs.release == 'true'
     uses: ./.github/workflows/tests.yml
 
-  release:
-    name: Publish to npm
+  # Builds and checks the package with the repository's dependencies, then hands one tarball to "publish".
+  build:
+    name: Build the package
     needs: [changes, test]
-    if: needs.changes.outputs.release == 'true' && github.ref == 'refs/heads/master'
+    if: needs.changes.outputs.release == 'true'
     runs-on: ubuntu-latest
 
     permissions:
-      contents: write # create the tag and GitHub Release
-      id-token: write # npm trusted publishing and provenance
+      contents: read
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -119,18 +129,86 @@ jobs:
         with:
           node-version: 26.x
           cache: npm
-          registry-url: https://registry.npmjs.org
-
-      # Trusted publishing (no token) needs npm 11.5.1 or newer.
-      - name: Update npm
-        run: npm install -g npm@latest
 
       - name: Install dependencies
         run: npm ci
 
-      # prepublishOnly runs lint, build and the tests again on the exact files being published.
+      # npm test builds dist/, which npm pack then includes.
+      - name: Lint and test
+        run: npm run lint && npm test
+
+      - name: Pack the package
+        id: pack
+        env:
+          VERSION: ${{ needs.changes.outputs.version }}
+        run: |
+          FILE=$(npm pack --silent | tail -n 1)
+          PACKED=$(tar -xOzf "$FILE" package/package.json | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).version')
+          if [ "$PACKED" != "$VERSION" ]; then
+            echo "::error::The package says $PACKED but the release is $VERSION."
+            exit 1
+          fi
+          echo "file=$FILE" >> "$GITHUB_OUTPUT"
+          # The notes are this version's CHANGELOG.md entry, without its heading.
+          awk -v v="$VERSION" '
+            /^#{2,3} \[/ { if (found) exit; if (index($0, "[" v "]")) { found = 1; next } }
+            found { print }
+          ' CHANGELOG.md > notes.md
+
+      - name: Upload the package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: |
+            ${{ steps.pack.outputs.file }}
+            notes.md
+          retention-days: 7
+          if-no-files-found: error
+
+  # Publishes the tarball built above. It has no checkout and installs nothing, so no repository or
+  # dependency code runs in the job that holds the npm token and the OIDC identity.
+  publish:
+    name: Publish to npm
+    needs: [changes, build]
+    if: needs.changes.outputs.release == 'true' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write # create the tag and GitHub Release
+      id-token: write # npm trusted publishing and provenance
+
+    steps:
+      - name: Use Node.js 26.x
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.x
+          registry-url: https://registry.npmjs.org
+
+      - name: Download the package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+
+      # Trusted publishing (no token) needs npm 11.5.1 or newer; the Node.js 26 npm should have it.
+      - name: Check the npm version
+        run: |
+          node -e '
+            const have = process.argv[1].split(".").map(Number);
+            const need = [11, 5, 1];
+            const ok = have.reduce((r, n, i) => r ?? (n === need[i] ? null : n > need[i]), null) ?? true;
+            if (!ok) { console.error(`npm ${process.argv[1]} is older than 11.5.1.`); process.exit(1); }
+          ' "$(npm -v)"
+
+      # --ignore-scripts: nothing from the package runs here; it was linted and tested in "build".
       - name: Publish to npm
-        run: npm publish --access public --provenance
+        run: |
+          shopt -s nullglob
+          FILES=(./*.tgz)
+          if [ "${#FILES[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one .tgz, found ${#FILES[@]}."
+            exit 1
+          fi
+          npm publish "${FILES[0]}" --access public --provenance --ignore-scripts
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
@@ -145,11 +223,6 @@ jobs:
             echo "Release v$VERSION already exists."
             exit 0
           fi
-          # The notes are this version's CHANGELOG.md entry, without its heading.
-          awk -v v="$VERSION" '
-            /^#{2,3} \[/ { if (found) exit; if (index($0, "[" v "]")) { found = 1; next } }
-            found { print }
-          ' CHANGELOG.md > notes.md
           gh release create "v$VERSION" \
             --title "v$VERSION" \
             --target "$GITHUB_SHA" \

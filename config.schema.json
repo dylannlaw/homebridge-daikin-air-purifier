@@ -41,11 +41,17 @@
       "clientSecret": {
         "title": "Client Secret",
         "type": "string",
+        "x-schema-form": {
+          "type": "password"
+        },
         "description": "Required to control the purifier (together with Email, Password and Terminal ID), and for cloud status. The client_secret in the body of the Daikin Smart App's https://prod-dsioti.daikinsmartdb.jp/dsioti/oauth2/token request, captured once."
       },
       "terminalId": {
         "title": "Terminal ID",
         "type": "string",
+        "x-schema-form": {
+          "type": "password"
+        },
         "description": "Required to control the purifier (together with Email, Password and Client Secret). Without it the purifier is read-only in HomeKit: status still comes from the Daikin cloud, but nothing can be changed. The terminalid query parameter of the Daikin Smart App's https://api.daikinsmartdb.jp/cleaner/set_control_info request, captured once."
       },
       "port": {
@@ -67,11 +73,17 @@
       "code": {
         "title": "Authorization Code (advanced)",
         "type": "string",
+        "x-schema-form": {
+          "type": "password"
+        },
         "description": "Alternative to email and password, used with the Client Secret: a code captured from the Daikin Smart App. It works a single time, and may not work without the app's PKCE code verifier."
       },
       "refreshToken": {
         "title": "Refresh Token (advanced)",
         "type": "string",
+        "x-schema-form": {
+          "type": "password"
+        },
         "description": "Alternative to email and password: a refresh_token captured from the Daikin Smart App."
       },
       "modeSwitches": {

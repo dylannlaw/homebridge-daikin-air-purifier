@@ -1,5 +1,7 @@
 # Script to test the plugin in a local Homebridge
 
+> Superseded by [2026-12-09 · Publish only an allowlist of files](2026-12-09-publish-files-allowlist.md) for how the package's contents are chosen.
+
 ## Summary
 
 `npm run homebridge:local` (`scripts/local-homebridge.sh`) builds the plugin, installs it with Homebridge and the Homebridge web UI into `.homebridge-local/`, and starts a private test bridge that can be configured in the browser and paired with the Home app on an iPhone.

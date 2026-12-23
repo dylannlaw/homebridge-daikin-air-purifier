@@ -10,5 +10,14 @@
   "semanticCommits": "enabled",
   "semanticCommitType": "chore",
   "semanticCommitScope": "deps",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/standard\\.yml$/"],
+      "matchStrings": ["standard-ref: (?<currentDigest>[0-9a-f]{40}) # (?<currentValue>\\S+)"],
+      "datasourceTemplate": "github-tags",
+      "depNameTemplate": "dylannlaw/engineering-standard"
+    }
+  ],
   "vulnerabilityAlerts": { "labels": ["security"], "minimumReleaseAge": null }
 }

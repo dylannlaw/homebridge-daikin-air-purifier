@@ -1,5 +1,7 @@
 # Split the README into a short overview and guides
 
+> Superseded by [2026-12-09 · Publish only an allowlist of files](2026-12-09-publish-files-allowlist.md) for how the package's contents are chosen.
+
 ## Summary
 
 The README now covers only what most users need: what works, known limitations, installation, configuration, and a "More documentation" table. Details moved into two user guides in `docs/guides/`: **How it works** and **Testing locally with your iPhone**.
